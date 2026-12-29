@@ -595,7 +595,7 @@
       display: none;
     }
 
-    #snow-canvas { transition: opacity 0.4s ease; }
+    #snow-canvas { display: none; }
     #snow-canvas.indoors { opacity: 0; }
 
     /* =========================================
@@ -787,6 +787,8 @@
 
     .page-dust, .strip-dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
+    .strip-shade.l { background: linear-gradient(90deg, rgb(24,11,3), rgba(24,11,3,0)); will-change: opacity; }
+    .strip-shade.r { background: linear-gradient(270deg, rgb(24,11,3), rgba(24,11,3,0)); will-change: opacity; }
     .strip-back {
       position: absolute;
       inset: 0;
@@ -1504,30 +1506,8 @@
        2. KAR TANELERİ
        ========================================================= */
     const snowCanvas = document.getElementById('snow-canvas');
-    const snowCtx = snowCanvas.getContext('2d');
     let W = window.innerWidth;
     let H = window.innerHeight;
-    function sizeSnow() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      snowCanvas.width = W * dpr;
-      snowCanvas.height = H * dpr;
-      snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    sizeSnow();
-
-    // Yumuşak kenarlı tek bir tane; uzaktakiler küçük ve silik, yakındakiler büyük ve bulanık
-    const flakeSprite = document.createElement('canvas');
-    flakeSprite.width = flakeSprite.height = 64;
-    (() => {
-      const c = flakeSprite.getContext('2d');
-      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.35, 'rgba(248,251,255,0.72)');
-      g.addColorStop(1, 'rgba(240,246,255,0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, 64, 64);
-    })();
-
     const flakes = Array.from({ length: Math.round(Math.min(150, 70 + W * 0.06)) }, () => {
       const z = Math.pow(Math.random(), 2.2);
       return {
@@ -1537,27 +1517,6 @@
         sway: Math.random() * Math.PI * 2, sw: 6 + z * 20
       };
     });
-
-    let lastSnow = 0;
-    function animateSnow(now = 0) {
-      const dt = Math.min(0.05, (now - lastSnow) / 1000 || 0);
-      lastSnow = now;
-      if (snowCanvas.classList.contains('indoors')) { requestAnimationFrame(animateSnow); return; }
-      snowCtx.clearRect(0, 0, W, H);
-      const wind = 7 + Math.sin(now * 0.00022) * 9;
-      for (const f of flakes) {
-        f.y += f.d * dt;
-        f.sway += dt * 0.8;
-        f.x += (wind * (f.d / 50) + Math.sin(f.sway) * f.sw) * dt;
-        if (f.y > H + 8) { f.y = -8; f.x = Math.random() * W; }
-        if (f.x > W + 8) f.x = -8;
-        else if (f.x < -8) f.x = W + 8;
-        snowCtx.globalAlpha = f.a;
-        snowCtx.drawImage(flakeSprite, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
-      }
-      requestAnimationFrame(animateSnow);
-    }
-    animateSnow();
 
     /* =========================================================
        3. ORTAK 3D PASLI & ÖRÜMCEK AĞLI ANAHTAR FABRİKASI
@@ -2811,7 +2770,7 @@
       });
       const innerDome = L(arc(LR * 0.95, BW * 0.98), std({ color: 0x2c070c, roughness: 0.95, side: THREE.BackSide, envMapIntensity: 0.3 }), 0, 0, LR); innerDome.scale.y = kY * 0.95;
       const band = (x, w) => {
-        const b = new THREE.CylinderGeometry(LR + 0.011, LR + 0.011, w, 40, 1, false, 0, Math.PI); tileUV(b, 0.1, [[LR * 3.1, w]]); b.rotateZ(Math.PI / 2);
+        const b = new THREE.CylinderGeometry(LR + 0.011, LR + 0.011, w, 40, 1, true, 0, Math.PI); tileUV(b, 0.1, [[LR * 3.1, w]]); b.rotateZ(Math.PI / 2);
         const o = L(b, goldFine, x, 0, LR); o.scale.y = kY;
         [1, -1].forEach(s => { const q = L(new THREE.TorusGeometry(LR + 0.011, 0.0055, 8, 40, Math.PI), gold, x + s * w / 2, 0, LR); q.rotation.y = Math.PI / 2; q.scale.y = kY; });
         [0.42, 0.95, 1.5].forEach((a, i) => gem(chestLid, x, Math.sin(a) * (LH + 0.014), LR + Math.cos(a) * (LR + 0.013), i === 1 ? 0.022 : 0.015, ...(i === 1 ? RUBY : i ? EMER : SAPH), 0, -a));
@@ -3107,23 +3066,16 @@
     const INTRO = reduceMotion ? 0 : 7.5;
     let introStart = null;
     const tmpTarget = new THREE.Vector3();
+    // Kamera iki sabit noktada durur: ağacın karşısı ve sandığın önü. Yaklaşma, hazır görüntü üzerinde yapılır (crop)
+    let introK = 0;
     function updateCamera(t) {
       const raw = INTRO ? (introStart === null ? 0 : clamp01((t - introStart - 0.4) / INTRO)) : 1;
-      const e = raw * raw * raw * (raw * (raw * 6 - 15) + 10);
-      const az = (0.30 + (view.az - 0.30) * e);
-      const el = Math.max(0.035, view.el * (0.55 + 0.45 * e));
-      const d0 = view.dist * 0.52;
-      tmpTarget.copy(signTarget).lerp(view.target, e);
-      let A = az, E = el, D = d0 + (view.dist - d0) * e;
-      if (focus.k > 0) {   // sandığa yaklaşma
-        const q = focus.k * focus.k * (3 - 2 * focus.k), tv = Math.tan(camera.fov * Math.PI / 360), as = W / H;
-        const cp = chest3D.getWorldPosition(new THREE.Vector3()); cp.y = rightBox.group.position.y + (0.825 + focus.open * 0.10) * boxScale;
-        const cd = Math.max(0.98 / (2 * tv * as), 1.02 / (2 * tv)) * boxScale * (1 - focus.swing * 0.20) + 0.25;
-        const ca = chest3D.rotation.y + focus.swing * 0.62 , ce = 0.30 + focus.open * 0.22;
-        A += (ca - A) * q; E += (ce - E) * q; D += (cd - D) * q; tmpTarget.lerp(cp, q);
-      }
-      camera.position.copy(camPos(A, E, D, tmpTarget));
-      camera.lookAt(tmpTarget);
+      introK = raw * raw * raw * (raw * (raw * 6 - 15) + 10);
+      if (focus.k > 0) {
+        const tv = Math.tan(camera.fov * Math.PI / 360), cp = chest3D.getWorldPosition(new THREE.Vector3()); cp.y = rightBox.group.position.y + 0.875 * boxScale;
+        const cd = Math.max(1.04 / (2 * tv * W / H), 1.08 / (2 * tv)) * boxScale + 0.25;
+        camera.position.copy(camPos(chest3D.rotation.y + 0.36, 0.38, cd, cp)); camera.lookAt(cp);
+      } else { camera.position.copy(camPos(view.az, view.el, view.dist, view.target)); camera.lookAt(view.target); }
     }
     frameCamera();
     renderer.shadowMap.needsUpdate = true;
@@ -3138,7 +3090,6 @@
        4b. ZİNCİRLİ ESKİ KİTAP (kendi sahnesi)
        ========================================================= */
     const bookStage = new THREE.Scene();
-    bookStage.background = lin(0x0a0604);
     bookStage.environment = scene3D.environment;
     const bookCam = new THREE.PerspectiveCamera(35, W / H, 0.1, 60);
     const BK = { w: 3.0, h: 4.2, t: 0.56 };
@@ -3248,7 +3199,7 @@
       });
 
       // Paslı zincirler: kilitten çıkıp kenarlardan aşağı dolanır
-      const link = new THREE.TorusGeometry(0.082, 0.026, 10, 20); link.scale(1.42, 1, 1);
+      const link = new THREE.TorusGeometry(0.082, 0.026, 7, 14); link.scale(1.42, 1, 1);
       const rust = rustMat('#6a4128');
       const zT = BK.t + 0.06;
       [[1, 0.98], [-1, 0.98], [1, -1.82], [-1, -1.82], [1, -0.42], [-1, -0.42]].forEach(([s, y], k) => {
@@ -3383,9 +3334,9 @@
 
     // Kitap sahnesinin durumu: kilitli → açılıyor → hazır → kapak açılıyor
     const CHAIN_START = 1.9;
-    const book3 = { swing: 0, open: 0, shake: 0, zoom: 0, dial: 0 };
+    const book3 = { swing: 0, open: 0, shake: 0, zoom: 0, dial: 0, fade: 0 };
     function resetBookStage() {
-      book3.swing = 0; book3.open = 0; book3.shake = 0; book3.zoom = 0; book3.dial = 0;
+      book3.swing = 0; book3.open = 0; book3.shake = 0; book3.zoom = 0; book3.dial = 0; book3.fade = state.bookUnlocked ? 1 : 0; stage.dirty = true;
       if (!state.bookUnlocked) { setLockClock(0); lockGear.rotation.z = 0; }
       bookCover.rotation.y = 0;
       const locked = !state.bookUnlocked;
@@ -3395,20 +3346,16 @@
       chains.forEach(ch => { ch.im.visible = locked; ch.off = 0; ch.wave = 0; layChain(ch, 0); });
       renderer.shadowMap.needsUpdate = true;
     }
-    function frameBookCam(t) {
-      const asp = W / H, tanV = Math.tan(bookCam.fov * Math.PI / 360);
-      const fit = (w, h) => Math.max(w / (2 * tanV * asp), h / (2 * tanV));
-      const sw = book3.swing, zm = book3.zoom;
-      const d0 = fit(3.95, 5.7), dz = fit(2.7, 3.9), ds = fit(2.3, 2.9);
-      const dl = book3.dial, dc = fit(1.32, 1.75);   // kadrana yaklaşma
-      const dist0 = (d0 + (dz - d0) * zm) * (1 - sw) + ds * sw + BK.t, dist = dist0 + (dc + BK.t - dist0) * dl;
-      const tilt = 0.30 * (1 - zm) * (1 - sw * 0.35) * (1 - dl * 0.72), yaw = 0.62 * sw + Math.sin(t * 0.35) * 0.012 * (1 - zm) + lookXs * 0.05 * (1 - zm);
-      const tx = -0.02 * zm, ty0 = -0.10 * (1 - zm) - 0.46 * sw, ty = ty0 + (LOCK_HOME.y - 0.12 - ty0) * dl;
+    const bookFit = { lock: 0.6, dial: 0.4, zoom: 0.7 };
+    function frameBookCam() {
+      const asp = W / H, tanV = Math.tan(bookCam.fov * Math.PI / 360), fit = (w, h) => Math.max(w / (2 * tanV * asp), h / (2 * tanV)) + BK.t;
+      const dist = fit(3.95, 5.7), tilt = 0.30;
+      bookFit.lock = Math.min(1, fit(2.5, 3.2) / dist); bookFit.dial = Math.min(1, fit(1.32, 1.75) / dist); bookFit.zoom = Math.min(1, fit(2.7, 3.9) / dist);
       flames.first.forEach(o => { o.visible = asp < 1; });
       candleLight.position.x = 4.4;   // ışık mumların durduğu taraftan gelir
       bookCam.aspect = asp; bookCam.updateProjectionMatrix();
-      bookCam.position.set(tx + Math.sin(yaw) * dist, ty - Math.sin(tilt) * dist, Math.cos(tilt) * Math.cos(yaw) * dist);
-      bookCam.up.set(0, 1, 0); bookCam.lookAt(tx, ty, BK.t * 0.5 + Math.max(sw, dl) * 0.35);
+      bookCam.position.set(0, -0.10 - Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+      bookCam.up.set(0, 1, 0); bookCam.lookAt(0, -0.10, BK.t * 0.5);
     }
 
     /* =========================================================
@@ -3502,7 +3449,7 @@
       };
       let slid = false, turned = false;
       play([
-        [0, 0.85, (k) => { if (state.scene === 'lock') book3.swing = ease(k); else focus.swing = ease(k); at(0, 0); const e = ease(k); p.key.position.copy(p0).lerp(_p, e); p.key.quaternion.copy(q0).slerp(_q, e); }],
+        [0, 0.85, (k) => { if (state.scene === 'lock') { book3.swing = ease(k); padlock.rotation.y = -0.62 * book3.swing; } at(0, 0); const e = ease(k); p.key.position.copy(p0).lerp(_p, e); p.key.quaternion.copy(q0).slerp(_q, e); }],
         [0.95, 0.85, (k) => { if (!slid) { slid = true; playKeySlide(); } const j = Math.sin(k * 21) * 0.012 * (1 - k); at(j, ease(k)); p.key.position.copy(_p); p.key.quaternion.copy(_q); }],
         [2.0, 1.35, (k) => {
           if (!turned) { turned = true; playKeyTurn(); }
@@ -3521,7 +3468,7 @@
       // Önce saat uyanır: saniye ibresi bir tur atar, 19.39 → 19.40; kilit ancak o zaman açılır
       let tick = 0, struck = false;
       play([
-        [0, 1.0, (k) => { const e = ease(k); book3.dial = e; book3.swing = 1 - e; }],
+        [0, 1.0, (k) => { const e = ease(k); book3.dial = e; book3.swing = 1 - e; padlock.rotation.y = -0.62 * (1 - e); }],
         [0.75, 3.0, (k) => {
           const e = k * k * (1.6 - 0.6 * k), n = Math.floor(e * 20 + 1e-6), q = ease(clamp01((e * 20 - n) * 2.2 - 1.2));
           setLockClock(0, k >= 1 ? 1 : (n + q) / 20);
@@ -3542,6 +3489,7 @@
         [0.05, 0.75, (k) => { const e = ease(k); shackle.position.y = 0.20 * e; shackle.rotation.y = 0; }],
         [0.75, 0.8, (k) => { shackle.rotation.y = -1.15 * ease(k); }],
         [1.65, 0, () => playChainSlide()],
+        [1.7, 3.4, (k) => { book3.fade = ease(k); }],
         [1.7, 1.9, (k) => { const e = k * k * (2.2 - 1.2 * k); padlock.position.set(LOCK_HOME.x + e * 0.5, LOCK_HOME.y - e * 4.8, LOCK_HOME.z + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.32 - e * 0.25); padlock.rotation.set(-0.18 * Math.sin(k * 3), 0.1 * k, -0.42 * e); }]
       ];
       chains.forEach(ch => steps.push([chainStart + ch.delay, 3.3, (k) => {
@@ -3556,14 +3504,14 @@
     }
 
     // Sandığa yaklaşma
-    const focus = { k: 0, shake: 0, on: false, swing: 0, open: 0 };
+    const focus = { k: 0, shake: 0, on: false, open: 0, near: 0 };
     function runChestOpen() {
       state.chestOpened = true;
       playLockClack();
       chestTreasure.visible = true; chestGlow.visible = true; chestGlow.scale.setScalar(0.001);
       play([
         [0.35, 0, () => { playChestCreak(); }],
-        [0.35, 2.6, (k) => { const e = ease(k); chestLid.rotation.x = -1.42 * e; focus.open = e; focus.swing = 1 - ease(Math.min(1, k * 1.5)); }],
+        [0.35, 2.6, (k) => { const e = ease(k); chestLid.rotation.x = -1.42 * e; focus.open = e; }],
         [1.2, 0, () => playMysteryDiscoverySound()],
         [2.5, 1.7, (k) => { const e = ease(k); chestScroll.position.y = 0.05 + e * 0.25; chestScroll.position.z = 0.03 + e * 0.12; chestScroll.rotation.z = Math.PI / 2 - e * 0.35; }]
       ], () => {
@@ -3736,7 +3684,7 @@
       modalKeyViewer.scene.add(modalKeyViewer.keyMesh);
     }
 
-    let docFrames = 1;   // El Yazması açıkken arkadaki sahne durur
+    let miniTurn = 0, docFrames = 1;   // El Yazması açıkken arkadaki sahne durur
     let lastTree = 0, lastT = 0, perfSum = 0, perfN = 0, lastStage = 'tree';
     // Sıradaki kutu hafifçe parlar ve kıpırdar
     function hintBox(box, active, t) {
@@ -3749,6 +3697,7 @@
     function openLid(box, open, dt) {
       const p = box.lidPivot;
       if (!open || p.rotation.x <= -1.88) return false;
+      if (!box.lit) { box.lit = true; box.group.traverse(o => { o.receiveShadow = false; }); }
       p.rotation.x = Math.max(-1.9, p.rotation.x - (1.9 + p.rotation.x + 0.16) * dt * 4.2);
       return true;
     }
@@ -3756,6 +3705,7 @@
     function animateAll3D(time) {
       requestAnimationFrame(animateAll3D);
       const t = time * 0.001;
+      if (t - lastT < 0.0095 && t > lastT) return;   // 120 Hz ekranlarda 60 kare yeter: telefon ısınmaz
       const dt = Math.min(0.05, Math.max(0, t - lastT));
       lastT = t;
       const sc = state.scene;
@@ -3770,145 +3720,188 @@
       // Kitap sayfaları ekranı kaplarken 3D sahne çizilmez: telefon ısınmaz, sayfalar akıcı döner
       if (t - lastTree < 1.4) {
         glowUniforms.uTime.value = t;
-        if (introStart !== null && plate.stage === 2) {   // duran sahnede bile yetişmiyorsa kar azalır
-          perfSum += dt; perfN++;
-          if (perfN >= 60) { if (perfSum / perfN > 0.022 && flakes.length > 50) flakes.length = 50; perfSum = 0; perfN = 0; }
-        }
-        lookXs += (lookX - lookXs) * 0.05; lookYs += (lookY - lookYs) * 0.05;
         if (lastStage === 'lock') renderBookStage(t, dt, animating); else renderTree(t, dt, animating);
       }
 
       // Envanter ve Topla penceresindeki 3D nesneler (yalnızca görünürken)
       const bagOpen = bagDrawer.classList.contains('open');
       const modalOpen = collectModal.style.display === 'flex';
-      miniKeyViewers.forEach((v) => {
-        if (!(v === modalKeyViewer ? modalOpen : bagOpen)) return;
-        v.rotY += v.velY;
-        v.velY *= 0.94;
+      const shown = miniKeyViewers.filter(v => v === modalKeyViewer ? modalOpen : bagOpen);
+      if (shown.length) {   // her karede bir tanesi çizilir
+        const v = shown[miniTurn++ % shown.length];
+        v.rotY += v.velY * shown.length;
+        v.velY *= Math.pow(0.94, shown.length);
         if (Math.abs(v.velY) < 0.008) v.velY = 0.008;
         v.keyMesh.rotation.y = v.rotY;
         if (v.keyMesh.userData.updateCobwebs) v.keyMesh.userData.updateCobwebs(t, v.velY * 5.5);
         v.renderer.render(v.scene, v.camera);
-      });
+      }
     }
 
+    /* HAZIR GÖRÜNTÜLER. Ağır sahneler açılışta birer kez, derinlikleriyle birlikte resme kaydedilir:
+         home: ağacın karşısı, chest: sandığın önü, bookA: kilitli kitap (zincir gölgeleriyle), bookB: açılmış kitap, bookC: kapaksız kitap
+       Kutu, tabela, sandık, kilit gibi orta boy nesneler dururken bunların üstüne işlenir (mid).
+       Her karede yalnızca: hazır resim + o an kıpırdayan nesne + ışıltılar + kar.
+       Katmanlar: 0 ağır ve duran, 1 ışıltı, 2 o an duran nesne, 3 o an kıpırdayan nesne. */
+    const HEAVY = 1, GLOW = 2, MID = 4, LIVE = 8, ALL = 15;
+    const stage = { on: renderer.capabilities.isWebGL2, w: 0, h: 0, ms: null, plates: {}, dirty: true, base: null, sig: '' };
+    const blitMat = new THREE.ShaderMaterial({
+      depthFunc: THREE.AlwaysDepth, toneMapped: false,
+      uniforms: { tA: { value: null }, tB: { value: null }, tD: { value: null }, uK: { value: 0 }, uZ: { value: 0 }, uR: { value: new THREE.Vector3(0, 0, 1) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tA; uniform sampler2D tB; uniform highp sampler2D tD; uniform float uK; uniform float uZ; uniform highp vec3 uR; varying highp vec2 vUv;
+        void main(){ highp vec2 p = uR.xy + vUv * uR.z; vec3 c = texture2D(tA, p).rgb; if (uK > 0.001) c = mix(c, texture2D(tB, p).rgb, uK);
+          gl_FragColor = vec4(c, 1.0); gl_FragDepthEXT = uZ > 0.5 ? texture2D(tD, p).r : 1.0; }`,
+      extensions: { fragDepth: true }
+    });
+    const blitScene = new THREE.Scene(), blitCam = new THREE.Camera();
+    { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blitMat); q.frustumCulled = false; blitScene.add(q); }
+    const shadowTarget = new THREE.WebGLRenderTarget(4, 4); shadowTarget.texture.encoding = THREE.sRGBEncoding;
+    const setLayer = (o, n) => o.traverse(q => { if (!q.isPoints && !q.isLight) q.layers.set(n); });
+    function blit(a, dep, crop, b, k) {
+      const u = blitMat.uniforms; u.tA.value = a; u.tB.value = b || a; u.uK.value = b ? k : 0; u.tD.value = dep || null; u.uZ.value = dep ? 1 : 0;
+      if (crop) u.uR.value.set(crop.x, 1 - crop.y - crop.s, crop.s); else u.uR.value.set(0, 0, 1);
+      renderer.render(blitScene, blitCam);
+    }
+    function sizeStage() {
+      const v = renderer.getDrawingBufferSize(new THREE.Vector2()); if (stage.w === v.x && stage.h === v.y) return;
+      if (stage.ms) stage.ms.dispose();
+      Object.values(stage.plates).forEach(p => { p.col.dispose(); if (p.dep) { p.dep.depthTexture.dispose(); p.dep.dispose(); } });
+      stage.plates = {}; stage.w = v.x; stage.h = v.y; stage.dirty = true;
+      stage.ms = new THREE.WebGLMultisampleRenderTarget(v.x, v.y, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: true });   // stencil: derinlik 16 yerine 24 bit olur, yakın yüzeyler titremez
+      stage.ms.texture.encoding = THREE.sRGBEncoding;
+    }
+    function newPlate() {
+      const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, p = { col: new THREE.WebGLRenderTarget(stage.w, stage.h, { ...o, depthBuffer: false }), dep: new THREE.WebGLRenderTarget(stage.w, stage.h, o) };
+      p.col.texture.encoding = p.dep.texture.encoding = THREE.sRGBEncoding; p.dep.depthTexture = new THREE.DepthTexture(stage.w, stage.h, THREE.UnsignedIntType); return p;
+    }
+    function bake(p, scene, cam, mask, base) {
+      cam.clearViewOffset();
+      const pass = (rt) => {
+        renderer.setRenderTarget(rt);
+        if (base) { blit(base.col.texture, base.dep.depthTexture); renderer.autoClear = false; }
+        cam.layers.mask = mask; renderer.render(scene, cam); cam.layers.mask = ALL; renderer.autoClear = true;
+      };
+      pass(stage.ms); renderer.setRenderTarget(p.col); blit(stage.ms.texture); pass(p.dep); renderer.setRenderTarget(null);
+    }
+    function castShadows(scene, cam) {   // yalnızca gölge haritalarını yeniler
+      cam.clearViewOffset(); cam.layers.mask = ALL; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(shadowTarget); renderer.render(scene, cam); renderer.setRenderTarget(null);
+    }
+    function treePlate(name) {
+      let p = stage.plates[name]; if (p) return p;
+      const k = focus.k; focus.k = name === 'chest' ? 1 : 0; updateCamera(lastT);
+      if (keyLight.shadow.needsUpdate || moonLight.shadow.needsUpdate) castShadows(scene3D, camera);
+      p = stage.plates[name] = newPlate(); bake(p, scene3D, camera, HEAVY); focus.k = k; updateCamera(lastT); return p;
+    }
+    function bookPlates() {
+      if (stage.plates.bookA) return;
+      frameBookCam(); const r = bookCover.rotation.y, v = padlock.visible, held = [padlock, ...chains.map(c => c.im)], vis = held.map(o => o.visible), lockCast = [];
+      const P = {}; ['A', 'B', 'C'].forEach(n => { P[n] = newPlate(); });
+      bookCover.rotation.y = 0; setLayer(bookCover, 0);
+      const pos = padlock.position.clone(), rot = padlock.rotation.clone(), sh = chains.map(c => [c.off, c.wave]);
+      padlock.position.copy(LOCK_HOME); padlock.rotation.set(0, 0, 0); chains.forEach(c => { c.off = c.wave = 0; layChain(c, 0); });
+      held.forEach(o => { o.visible = true; }); candleLight.shadow.needsUpdate = true; castShadows(bookStage, bookCam); bake(P.A, bookStage, bookCam, HEAVY);
+      held.forEach(o => { o.visible = false; }); candleLight.shadow.needsUpdate = true; castShadows(bookStage, bookCam); bake(P.B, bookStage, bookCam, HEAVY);
+      setLayer(bookCover, 3); bake(P.C, bookStage, bookCam, HEAVY); setLayer(bookCover, 0);
+      held.forEach((o, i) => { o.visible = vis[i]; }); bookCover.rotation.y = r;
+      padlock.position.copy(pos); padlock.rotation.copy(rot); chains.forEach((c, i) => { [c.off, c.wave] = sh[i]; layChain(c, 0); });
+      stage.plates.bookA = P.A; stage.plates.bookB = P.B; stage.plates.bookC = P.C; stage.dirty = true;
+    }
+
+    // Yaklaşma: görüntünün bir bölümü (x, y, s) ekrana yayılır; canlı nesneler de aynı pencereden çizilir
+    const cropAt = (cx, cy, s) => ({ s, x: Math.min(1 - s, Math.max(0, cx - s / 2)), y: Math.min(1 - s, Math.max(0, cy - s / 2)) });
+    function spot(v, cam) { cam.clearViewOffset(); cam.updateMatrixWorld(); const q = v.clone().project(cam); return [(q.x + 1) / 2, (1 - q.y) / 2]; }
+    function useCrop(cam, c) {
+      if (c && c.s < 0.9995) cam.setViewOffset(W, H, c.x * W, c.y * H, c.s * W, c.s * H); else cam.clearViewOffset();
+      glowUniforms.uScale.value = H * renderer.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360)) / (c ? c.s : 1);
+    }
+    function drawStage(scene, cam, base, sig, crop, snowing, next, k) {
+      if (!stage.on) { useCrop(cam, crop); cam.layers.mask = ALL; renderer.render(scene, cam); }
+      else {
+        let src = base;
+        if (sig !== null) {   // duran orta boy nesneler hazır resme işlenir
+          if (stage.dirty || stage.base !== base || stage.sig !== sig) {
+            if (!stage.plates.mid) stage.plates.mid = newPlate();
+            useCrop(cam, null); bake(stage.plates.mid, scene, cam, MID, base); stage.dirty = false; stage.base = base; stage.sig = sig;
+          }
+          src = stage.plates.mid;
+        }
+        useCrop(cam, crop);
+        blit(src.col.texture, src.dep.depthTexture, crop, next && next.col.texture, k);
+        renderer.autoClear = false; cam.layers.mask = LIVE | GLOW; renderer.render(scene, cam); cam.layers.mask = ALL;
+      }
+      if (snowing) { renderer.autoClear = false; renderer.render(snowScene, blitCam); }
+      renderer.autoClear = true;
+    }
+
+    // Kar: tek seferde çizilen noktalar
+    const snowScene = new THREE.Scene(), snowGeo = new THREE.BufferGeometry(), snowN = flakes.length;
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(snowN * 3), 3));
+    snowGeo.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(flakes.flatMap(f => [f.r, f.a])), 2));
+    const snowMat3 = new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uP: { value: 1 } },
+      vertexShader: 'attribute vec2 aV; uniform float uP; varying float vA; void main(){ vA = aV.y; gl_PointSize = aV.x * 2.0 * uP; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; float a = r < 0.35 ? mix(1.0, 0.72, r / 0.35) : 0.72 * (1.0 - (r - 0.35) / 0.65); gl_FragColor = vec4(0.965, 0.98, 1.0, a * vA); }'
+    });
+    { const q = new THREE.Points(snowGeo, snowMat3); q.frustumCulled = false; snowScene.add(q); }
+    function moveSnow(t, dt) {
+      const p = snowGeo.attributes.position, wind = 7 + Math.sin(t * 0.22) * 9;
+      flakes.forEach((f, i) => {
+        f.y += f.d * dt; f.sway += dt * 0.8; f.x += (wind * (f.d / 50) + Math.sin(f.sway) * f.sw) * dt;
+        if (f.y > H + 8) { f.y = -8; f.x = Math.random() * W; }
+        if (f.x > W + 8) f.x = -8; else if (f.x < -8) f.x = W + 8;
+        p.setXYZ(i, f.x / W * 2 - 1, 1 - f.y / H * 2, 0);
+      });
+      p.needsUpdate = true; snowMat3.uniforms.uP.value = renderer.getPixelRatio();
+    }
+
+    // Katmanların ilk dağılımı
+    function sortLayers() {
+      [leftGroup, leftBox.group, middleBox.group, rightBox.group, chest3D].forEach(o => setLayer(o, 2));
+      [floatingKey3D, starMesh, puzzles.chest.key, puzzles.lock.key].forEach(o => setLayer(o, 3));
+      [padlock, ...chains.map(c => c.im)].forEach(o => setLayer(o, 2));
+      [scene3D, bookStage].forEach(sc => sc.traverse(q => { if (q.isPoints) q.layers.set(1); if (q.isLight) q.layers.enableAll(); }));
+      chest3D.traverse(o => { o.receiveShadow = false; }); puzzles.chest.key.traverse(o => { o.castShadow = false; });
+    }
+    sortLayers();
+    const liveNow = new Map();
+    function setLive(o, on) { if (liveNow.get(o) === on) return; liveNow.set(o, on); setLayer(o, on ? 3 : 2); if (o === padlock) setLayer(puzzles.lock.key, 3); stage.dirty = true; }
+
+    const lockSpot = new THREE.Vector3();
     function renderBookStage(t, dt, animating) {
-      const fl = 1 + 0.045 * Math.sin(t * 8.3) * Math.sin(t * 2.7) + 0.03 * Math.sin(t * 13);
-      candleLight.intensity = 4.2 * fl;
+      if (docFrames <= 0) return;
       flames.forEach((f, i) => { f.position.x += (Math.sin(t * 5 + i) * 0.004 - (f.userData.dx || 0)); f.userData.dx = Math.sin(t * 5 + i) * 0.004; });
       flames.motes.position.y = Math.sin(t * 0.17) * 0.25; flames.motes.position.x = Math.sin(t * 0.11) * 0.2;
       if (book3.shake > 0.01) {
         book3.shake *= Math.exp(-dt * 5);
         padlock.rotation.z = Math.sin(t * 34) * 0.10 * book3.shake;
         chains.forEach((c, i) => { c.wave = book3.shake * 0.35 * (i % 2 ? 1 : -1); });
-        if (book3.shake <= 0.01) { padlock.rotation.z = 0; chains.forEach(c => { c.wave = 0; layChain(c, t); }); }
+        if (book3.shake <= 0.01) { book3.shake = 0; padlock.rotation.z = 0; chains.forEach(c => { c.wave = 0; layChain(c, t); }); }
       }
-      if (animating || book3.shake > 0.01) { chains.forEach(c => { if (c.im.visible) layChain(c, t); }); renderer.shadowMap.needsUpdate = true; }
+      const opening = book3.open > 0, moving = animating || book3.shake > 0.01;
+      if (moving && !opening) chains.forEach(c => { if (c.im.visible && c.wave) layChain(c, t); });
       bookCover.rotation.y = -2.7 * book3.open;
-      frameBookCam(t);
-      if (hand.mode !== 'none') renderer.shadowMap.needsUpdate = true;
-      const u = glowUniforms.uScale.value;
-      glowUniforms.uScale.value = H * renderer.getPixelRatio() / (2 * Math.tan(bookCam.fov * Math.PI / 360));
-      if (docFrames > 0) { pace.book = paced(dt, pace.book, 0.6); drawScaled(bookStage, bookCam, pace.book); }
-      glowUniforms.uScale.value = u;
-    }
-
-    /* DURAN SAHNE BİR KEZ ÇİZİLİR. Kamera durunca ağaç, orman, kar ve çit tam çözünürlükte bir resme ve derinlik
-       haritasına kaydedilir. Sonraki karelerde bu resim basılır, üstüne yalnızca kıpırdayanlar (ışıklar, tabela,
-       kutular, sandık, yıldız, anahtar) çizilir. Kamera hareket ederken sahne doğrudan, gerekirse biraz küçük çizilir. */
-    const plate = { on: renderer.capabilities.isWebGL2, stage: 0, still: 0, w: 0, h: 0, col: null, dep: null, scale: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-    const blitMat = new THREE.ShaderMaterial({
-      depthFunc: THREE.AlwaysDepth, toneMapped: false, uniforms: { tC: { value: null }, tD: { value: null }, uS: { value: 1 }, uZ: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D tC; uniform highp sampler2D tD; uniform float uS; uniform float uZ; varying vec2 vUv;
-        void main(){ gl_FragColor = vec4(texture2D(tC, vUv * uS).rgb, 1.0); gl_FragDepthEXT = uZ > 0.5 ? texture2D(tD, vUv).r : 1.0; }`,
-      extensions: { fragDepth: true }
-    });
-    const blitScene = new THREE.Scene(), blitCam = new THREE.Camera();
-    { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blitMat); q.frustumCulled = false; blitScene.add(q); }
-    const shadowTarget = new THREE.WebGLRenderTarget(4, 4); shadowTarget.texture.encoding = THREE.sRGBEncoding;
-    camera.layers.enableAll();
-    puzzles.chest.key.traverse(o => { o.castShadow = false; });
-    function sortLayers() {   // 0: duranlar, 1: kıpırdayanlar
-      [leftGroup, leftBox.group, middleBox.group, rightBox.group, floatingKey3D, chest3D, starMesh, puzzles.chest.key].forEach(o => o.traverse(q => q.layers.set(1)));
-      scene3D.traverse(q => { if (q.isPoints) q.layers.set(1); if (q.isLight) q.layers.enableAll(); });
-    }
-    function sizePlate() {
-      const v = renderer.getDrawingBufferSize(new THREE.Vector2()); if (plate.w === v.x && plate.h === v.y) return;
-      if (plate.col) { plate.col.dispose(); plate.dep.depthTexture.dispose(); plate.dep.dispose(); }
-      plate.w = v.x; plate.h = v.y; plate.stage = 0;
-      plate.col = new THREE.WebGLMultisampleRenderTarget(v.x, v.y, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-      plate.col.texture.encoding = THREE.sRGBEncoding;
-      plate.dep = new THREE.WebGLRenderTarget(v.x, v.y, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-      plate.dep.texture.encoding = THREE.sRGBEncoding; plate.dep.depthTexture = new THREE.DepthTexture(v.x, v.y, THREE.UnsignedIntType);
-      blitMat.uniforms.tC.value = plate.col.texture; blitMat.uniforms.tD.value = plate.dep.depthTexture;
-      plate.scale = Math.min(plate.scale, Math.sqrt(0.95e6 / (v.x * v.y)), 1);
-      sortLayers();
-    }
-    function drawShadowsOnly() { renderer.setRenderTarget(shadowTarget); renderer.render(scene3D, camera); renderer.setRenderTarget(null); }
-    function bakePlate(target) {
-      if (renderer.shadowMap.needsUpdate) drawShadowsOnly();
-      plate.col.viewport.set(0, 0, plate.w, plate.h);
-      camera.layers.set(0); renderer.setRenderTarget(target); renderer.render(scene3D, camera); renderer.setRenderTarget(null); camera.layers.enableAll();
-    }
-    function drawPlate() {
-      if (renderer.shadowMap.needsUpdate) drawShadowsOnly();
-      blitMat.uniforms.uS.value = 1; blitMat.uniforms.uZ.value = 1;
-      renderer.render(blitScene, blitCam);
-      renderer.autoClear = false; camera.layers.set(1); renderer.render(scene3D, camera); camera.layers.enableAll(); renderer.autoClear = true;
-    }
-    // Hareketli kareler: gerekiyorsa küçük çizilip ekrana büyütülür
-    function drawScaled(scene, cam, s) {
-      if (s > 0.98 || !plate.on) { renderer.render(scene, cam); return; }
-      sizePlate(); plate.stage = 0;
-      const u = glowUniforms.uScale.value; glowUniforms.uScale.value = u * s;
-      plate.col.viewport.set(0, 0, Math.round(plate.w * s), Math.round(plate.h * s));
-      renderer.setRenderTarget(plate.col); renderer.render(scene, cam); renderer.setRenderTarget(null);
-      blitMat.uniforms.uS.value = s; blitMat.uniforms.uZ.value = 0; renderer.render(blitScene, blitCam);
-      glowUniforms.uScale.value = u;
-    }
-    const drawDirect = () => drawScaled(scene3D, camera, plate.scale);
-    const pace = { n: 0, sum: 0, book: 1 };
-    // Son 10 kare yetişmediyse daha küçük bir ölçek döndürür
-    function paced(dt, s, min) {
-      if (++pace.n <= 3) return s;
-      pace.sum += dt; if (pace.n < 13) return s;
-      const slow = pace.sum / 10 > 0.0185; pace.n = slow ? 0 : 3; pace.sum = 0;
-      return slow ? Math.max(min, s * 0.84) : s;
-    }
-    function drawTree(dt, busy) {
-      if (!plate.on) { renderer.render(scene3D, camera); return; }
-      sizePlate();
-      const moving = camera.position.distanceToSquared(plate.pos) > 1e-10 || Math.abs(camera.quaternion.dot(plate.quat)) < 1 - 1e-9;
-      plate.pos.copy(camera.position); plate.quat.copy(camera.quaternion);
-      if (moving) { plate.still = 0; plate.stage = 0; } else plate.still++;
-      if (plate.stage === 2) { drawPlate(); return; }
-      if (plate.still >= 2 && !busy) {   // iki ayrı karede kaydedilir; ekranda bir önceki kare durur
-        if (plate.stage === 0) { bakePlate(plate.col); plate.stage = 1; return; }
-        bakePlate(plate.dep); plate.stage = 2; pace.n = pace.sum = 0; return;
+      sizeStage(); frameBookCam();
+      if (stage.on) bookPlates();
+      setLive(padlock, moving); chains.forEach(c => setLive(c.im, moving));
+      if (liveNow.get(bookCover) !== opening) { liveNow.set(bookCover, opening); setLayer(bookCover, opening ? 3 : 0); }
+      let crop = null;
+      if (book3.zoom > 0) { const s = 1 - (1 - bookFit.zoom) * book3.zoom, c = spot(lockSpot.set(0, 0, BK.t), bookCam); crop = cropAt(0.5 + (c[0] - 0.5) * book3.zoom, 0.5 + (c[1] - 0.5) * book3.zoom, s); }
+      else if (book3.swing > 0 || book3.dial > 0) {
+        const near = Math.max(book3.swing, book3.dial), a = bookFit.lock + (bookFit.dial - bookFit.lock) * book3.dial, s = 1 - (1 - a) * near, c = spot(lockSpot.copy(LOCK_HOME).setY(LOCK_HOME.y - 0.12), bookCam);
+        crop = cropAt(0.5 + (c[0] - 0.5) * near, 0.5 + (c[1] - 0.5) * near, s);
       }
-      if (introStart !== null && moving) plate.scale = paced(dt, plate.scale, 0.5);
-      drawDirect();
-    }
-
-    // Gölgeler hareket sırasında seyrek, hareket bitince bir kez tam yenilenir
-    let shadowTick = 0, shadowBusy = false;
-    function treeShadows(busy) {
-      if (!busy && !shadowBusy && !renderer.shadowMap.needsUpdate) return;
-      shadowTick++;
-      keyLight.shadow.needsUpdate = !busy || shadowTick % 3 === 0;
-      moonLight.shadow.needsUpdate = !busy;
-      renderer.shadowMap.needsUpdate = keyLight.shadow.needsUpdate;
-      if (shadowBusy && !busy) plate.stage = 0;   // yerdeki gölgeler son hâliyle yeniden kaydedilir
-      shadowBusy = busy;
+      const P = stage.plates;
+      if (opening) drawStage(bookStage, bookCam, P.bookC, null, crop, false);
+      else if (state.bookUnlocked) drawStage(bookStage, bookCam, P.bookA, null, crop, false, P.bookB, book3.fade);
+      else drawStage(bookStage, bookCam, P.bookA, moving ? null : 'lock', crop, false);
     }
 
     function renderTree(t, dt, animating) {
       starMesh.rotation.y = Math.sin(t * 0.5) * 0.45;
-      treeWarmLight.intensity = 2.4 + Math.sin(t * 2.3) * 0.14 + Math.sin(t * 5.1) * 0.07;
       const dying = 0.66 + 0.2 * Math.sin(t * 9.3) * Math.sin(t * 3.1) + 0.14 * Math.sin(t * 1.3) - (Math.sin(t * 0.61) > 0.93 ? 0.4 : 0);
       const flick = dying + (1.15 + Math.sin(t * 3) * 0.05 - dying) * newYearK;
-      lanternLight.intensity = 2.0 * flick;
+      lanternLight.intensity = 1.32 + 0.98 * newYearK;
       lanternGlow.geometry.attributes.aColor.setXYZ(0, 0.95 * flick, 0.52 * flick, 0.18 * flick);
       lanternGlow.geometry.attributes.aColor.needsUpdate = true;
       trail(t);
@@ -3917,10 +3910,8 @@
       const idle = state.scene === 'tree' && !state.chestOpened;
       [leftBox, middleBox, rightBox].forEach(b => hintBox(b, idle && b === next, t));
 
+      const lids = [[leftBox, leftLidOpen], [middleBox, middleLidOpen], [rightBox, rightLidOpen]].map(([b, o]) => openLid(b, o, dt));
       let moved = false;
-      moved = openLid(leftBox, leftLidOpen, dt) || moved;
-      moved = openLid(middleBox, middleLidOpen, dt) || moved;
-      moved = openLid(rightBox, rightLidOpen, dt) || moved;
       if (floatingKey3D.visible && !state.hasBookKey) {
         floatingKey3D.position.y = Math.min(1.5, floatingKey3D.position.y + dt * 1.15);
         floatingKey3D.rotation.y += dt * 1.9;
@@ -3929,21 +3920,29 @@
       if (chest3D.visible && chest3D.position.y < CHEST_TOP) { chest3D.position.y = Math.min(CHEST_TOP, chest3D.position.y + dt * 0.42); moved = true; }
 
       // Sandığa yaklaşma ve sandığın ışığı
-      focus.k += ((focus.on ? 1 : 0) - focus.k) * (1 - Math.exp(-dt * 3.2));
-      if (Math.abs(focus.k - (focus.on ? 1 : 0)) < 0.001) focus.k = focus.on ? 1 : 0;
       if (focus.shake > 0.01) { focus.shake *= Math.exp(-dt * 5); chest3D.rotation.z = Math.sin(t * 36) * 0.022 * focus.shake; moved = true; } else chest3D.rotation.z = 0;
       if (chest3D.visible) {
         const cp = chest3D.getWorldPosition(_p);
         const open = focus.open;
         chestLight.position.set(cp.x - 0.25 * (1 - open), cp.y + 0.55 + 0.1 * open, cp.z + 0.75 * (1 - open) + 0.05);
-        chestLight.intensity = 0.55 + 0.35 * focus.k + open * (2.2 + Math.sin(t * 4) * 0.2);
+        chestLight.intensity = 0.55 + 0.35 * focus.k + open * 2.2;
         chestGlow.scale.setScalar(1);
         const c = chestGlow.geometry.attributes.aSize; c.setX(0, 1.5 * open + 0.001); c.setX(1, 0.7 * open + 0.001); c.needsUpdate = true;
       }
-      const busy = moved || (animating && state.scene === 'chest');
-      treeShadows(busy);
-      updateCamera(t);
-      if (docFrames > 0) drawTree(dt, busy);
+      if (docFrames <= 0) return;
+      sizeStage(); updateCamera(t);
+      const home = !focus.k, intro = introK < 1;
+      setLive(leftGroup, home && (intro || animating || signTicking || (newYearK > 0 && newYearK < 1)));
+      [leftBox, middleBox, rightBox].forEach((b, i) => setLive(b.group, lids[i] || (home && (intro || (idle && b === next)))));
+      setLive(chest3D, moved || (animating && !home));
+      let crop = null;
+      if (home && intro) { const c = spot(signTarget, camera), e = introK, s = 0.52 + 0.48 * e; crop = cropAt(c[0] + (0.5 - c[0]) * e, c[1] + (0.5 - c[1]) * e, s); }
+      else if (focus.near > 0) {
+        focus.near = home ? Math.min(1, focus.near + dt * 2.4) : Math.max(0, focus.near - dt * 1.3);
+        const e = ease(focus.near), c = home ? spot(chest3D.getWorldPosition(_p), camera) : [0.5, 0.5]; crop = cropAt(0.5 + (c[0] - 0.5) * e, 0.5 + (c[1] - 0.5) * e, 1 - (home ? 0.24 : 0.12) * e);
+      }
+      moveSnow(t, dt);
+      drawStage(scene3D, camera, stage.on && treePlate(home ? 'home' : 'chest'), home ? 'home' : 'chest', crop, true);
     }
 
     /* =========================================================
@@ -4159,7 +4158,7 @@
       const leave = () => {
         saveDust();
         state.scene = 'tree';
-        focus.on = false;
+        focus.k = 0; focus.near = 0; stage.dirty = true;
         putKeyAway(); closeBagDrawer(); setHud('');
         if (state.activeBrush) releaseBrush();
         treeBtn.classList.remove('visible');
@@ -4169,11 +4168,12 @@
         snowCanvas.classList.remove('indoors');
         renderer.shadowMap.needsUpdate = true;
       };
-      if (state.scene === 'chest') leave(); else cutTo(leave);
+      cutTo(leave);
     }
     function openBookCoverScene() {
       cutTo(() => {
         state.scene = 'lock';
+        sizeStage(); if (stage.on) bookPlates();
         resetBookStage();
         lockScene.classList.remove('hidden');
         snowCanvas.classList.add('indoors');
@@ -4183,10 +4183,9 @@
       });
     }
     function openChestScene() {
-      state.scene = 'chest';
-      focus.on = true; focus.swing = 0;
-      treeBtn.classList.add('visible');
-      closeBagDrawer(); setHud('');
+      if (cutting) return;
+      closeBagDrawer(); setHud(''); focus.near = 0.001;
+      cutTo(() => { state.scene = 'chest'; focus.k = 1; focus.near = 1; stage.dirty = true; treeBtn.classList.add('visible'); });
     }
 
     // --- Oyma düğmeler: yükseklik haritası çıkarılır, ışıklandırılır, yazı malzemenin içine işlenir ---
@@ -4674,7 +4673,7 @@
     }
 
     function spawnMote(x, y, vx, vy, kind) {
-      if (motes.length > 900) motes.shift();
+      if (motes.length > (isSmall ? 420 : 900)) motes.shift();
       motes.push({ x, y, vx, vy, k: kind, r: kind === 2 ? rr(13, 30) : Math.pow(Math.random(), 2) * 3.4 + 1.3, s: Math.random() * 3 | 0, a: rr(0.6, 1), life: kind === 2 ? rr(0.7, 1.5) : rr(5, 9), rot: Math.random() * 7, m: rr(0.75, 1.12) });
     }
     // Uçtan geçen her nokta için: tozu sil, kaldırılan miktar kadar tane oluştur
@@ -4812,7 +4811,7 @@
     /* =========================================================
        10. SAYFA ÇEVİRME: kağıt yalnızca parmak hareket ettikçe hareket eder
        ========================================================= */
-    const STRIPS = 24;
+    const STRIPS = isSmall ? 14 : 24;
     const topLayer = $('top-layer'), baseLayer = $('base-layer'), flipMesh = $('flip-mesh');
     let strips = [];
     let isDragging = false, isAnimating = false, flipDir = 0, turningPageIndex = 0, startX = 0;
@@ -4855,9 +4854,9 @@
           c.getContext('2d').drawImage(d.canvas, -i * stripW * DPR, 0); win.appendChild(c);
         }
         const back = document.createElement('div'); back.className = 'strip-back'; back.style.backgroundPosition = `${-(STRIPS - 1 - i) * stripW}px 0`; back.style.backgroundSize = `${W}px ${H}px`;
-        const shade = document.createElement('div'); shade.className = 'strip-shade';
-        win.appendChild(back); win.appendChild(shade); strip.appendChild(win); parent.appendChild(strip);
-        strips.push({ strip, shade, back, flipped: null });
+        const shade = document.createElement('div'), shadeR = document.createElement('div'); shade.className = 'strip-shade l'; shadeR.className = 'strip-shade r';
+        win.appendChild(back); win.appendChild(shade); win.appendChild(shadeR); strip.appendChild(win); parent.appendChild(strip);
+        strips.push({ strip, shade, shadeR, back, flipped: null });
         parent = strip;
       }
       flipMesh.style.display = 'block';
@@ -4880,7 +4879,7 @@
       for (let i = 0; i < STRIPS; i++) {
         const s = strips[i], flipped = Math.cos(cum[i] * Math.PI / 180) < 0;
         if (flipped !== s.flipped) { s.flipped = flipped; s.back.style.display = flipped ? 'block' : 'none'; }
-        s.shade.style.background = `linear-gradient(90deg, rgba(24,11,3,${tone(cosAt(i - 1)).toFixed(3)}), rgba(24,11,3,${tone(cosAt(i)).toFixed(3)}))`;
+        s.shade.style.opacity = tone(cosAt(i - 1)).toFixed(3); s.shadeR.style.opacity = tone(cosAt(i)).toFixed(3);
       }
     }
 
@@ -4969,11 +4968,12 @@
     const clockShift = new URLSearchParams(location.search).get('test') === 'geceyarisi' ? new Date(2026, 11, 31, 23, 59, 45).getTime() - Date.now() : 0;
     const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
     const two = (n) => String(n).padStart(2, '0');
-    let newYearK = 0, celebrated = false, signYear = 0, signText = '';
+    let signTicking = false, newYearK = 0, celebrated = false, signYear = 0, signText = '';
     function tickClock() {
       const d = new Date(Date.now() + clockShift), y = d.getFullYear(), last = d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 23 && d.getMinutes() === 59;
       const time = `${two(d.getHours())}:${two(d.getMinutes())}${last ? ':' + two(d.getSeconds()) : ''}`, date = `${d.getDate()} ${MONTHS[d.getMonth()]} ${y}`;
-      if (time + date !== signText) { signText = time + date; signs.clock.paint(time, date); }
+      if (time + date !== signText) { signText = time + date; signs.clock.paint(time, date); stage.dirty = true; }
+      signTicking = last;
       if (y !== signYear) {
         const live = signYear !== 0; signYear = y;
         if (live) flipYear(y); else signs.year.paint(String(y));
@@ -4986,7 +4986,7 @@
     }
     function celebrate() {
       celebrated = true;
-      signs.year.gold = true; signs.year.paint(String(signYear));
+      signs.year.gold = true; signs.year.paint(String(signYear)); stage.dirty = true;
       const a = garland.geometry.attributes.aColor, s = garland.geometry.attributes.aSize, c0 = a.array.slice(), s0 = s.array.slice();
       let ft = performance.now();
       const step = (now) => {   // sol taraf da ısınır: bütün ampuller ve fener canlanır
@@ -5033,9 +5033,8 @@
     window.addEventListener('resize', () => {
       W = window.innerWidth;
       H = window.innerHeight;
-      sizeSnow();
       renderer.setSize(W, H);
-      frameCamera(); docFrames = 3; plate.stage = 0;
+      camera.clearViewOffset(); frameCamera(); docFrames = 3; sortLayers(); liveNow.clear(); liveNow.set(bookCover, false);
       lastTree = lastT;
       if (newYearK >= 1) { const g = garland.geometry.attributes; for (let i = 0; i < g.aColor.count; i++) { g.aColor.setXYZ(i, 1, 0.64, 0.28); g.aSize.setX(i, 0.51); } }
       if (dust.length) {
@@ -5079,17 +5078,26 @@
       collectFaces.chest = carveRoyal('Topla'); await breathe();
       collectFaces.scroll = carveScroll('Topla'); await breathe();
       await Promise.all([cssPicture('--btn-film', carveFilm('Videoyu Bitir', '(Test)')), cssPicture('--btn-gift', carveGift('Hediyelere Dön'))]); await breathe();
+      camera.layers.mask = bookCam.layers.mask = ALL;
       updateCamera(0);
       drawEverything(scene3D, camera, [chest3D, chestTreasure, chestGlow, floatingKey3D, puzzles.chest.key, leftBox.glow, middleBox.glow, rightBox.glow]); await breathe();
-      if (plate.on) { sizePlate(); bakePlate(plate.col); bakePlate(plate.dep); drawPlate(); drawDirect(); plate.stage = 0; } await breathe();
       resetBookStage(); frameBookCam(0);
       drawEverything(bookStage, bookCam, [puzzles.lock.key, padlock, ...chains.map(c => c.im), ...flames.first]); await breathe();
       ['scroll', 'chest', 'bronze'].forEach(k => { setModalKeyType(k); modalKeyViewer.renderer.render(modalKeyViewer.scene, modalKeyViewer.camera); }); await breathe();
       miniKeyViewers.forEach(v => v.renderer.render(v.scene, v.camera)); await breathe();
-      if (window.AudioBuffer) { buildIron(); await breathe(); buildChainAudio(CHAIN_START - 1.65); await breathe(); }
-      keyLight.shadow.autoUpdate = moonLight.shadow.autoUpdate = false;
+      // Cihazın gücü ölçülür; zayıf telefonlarda netlik göze batmayacak kadar azaltılır
+      {
+        const gl = renderer.getContext(), px = new Uint8Array(4), go = () => { renderer.shadowMap.needsUpdate = false; renderer.render(scene3D, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+        updateCamera(0); go(); const t0 = performance.now(); go(); stage.cost = performance.now() - t0;
+        const pr = renderer.getPixelRatio(), cap = stage.cost > 130 ? 1.25 : stage.cost > 60 ? 1.5 : 2; if (pr > cap) { renderer.setPixelRatio(cap); frameCamera(); }
+      }
+      await breathe();
+      keyLight.shadow.autoUpdate = moonLight.shadow.autoUpdate = candleLight.shadow.autoUpdate = false;
       keyLight.shadow.needsUpdate = moonLight.shadow.needsUpdate = true;
-      renderer.shadowMap.needsUpdate = true;
+      sizeStage(); liveNow.set(bookCover, false);
+      if (stage.on) { treePlate('home'); await breathe(); treePlate('chest'); await breathe(); bookPlates(); await breathe(); }
+      lastStage = 'lock'; renderBookStage(0, 0, true); renderBookStage(0, 0, false); lastStage = 'tree'; renderTree(0, 0, false); await breathe();
+      if (window.AudioBuffer) { buildIron(); await breathe(); buildChainAudio(CHAIN_START - 1.65); await breathe(); }
       requestAnimationFrame(animateAll3D);
       let frames = 0;
       requestAnimationFrame(function first(time) {
