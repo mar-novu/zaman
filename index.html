@@ -715,11 +715,6 @@
       cursor: none;
     }
 
-    #dust-canvas.fading {
-      opacity: 0;
-      transition: opacity 0.9s ease;
-    }
-
     #dust-particles-canvas {
       position: fixed;
       inset: 0;
@@ -829,7 +824,9 @@
     #manuscript-overlay.parchment .ms-header { border-bottom-color: rgba(60, 22, 6, 0.55); }
     #manuscript-overlay.parchment .ms-body { color: #210b02; text-shadow: 0 0 4px rgba(248, 208, 142, 0.85), 0 0 2px rgba(248, 208, 142, 0.6); }
     #manuscript-overlay.parchment .ms-body { justify-content: flex-start; }
-    .ms-body .torn-lines { text-align: left; white-space: nowrap; }
+    .ms-body .torn-lines { text-align: left; }
+    #torn-end { white-space: nowrap; }
+    #manuscript-overlay.parchment .manuscript-scroll { height: min(88vh, 680px); }
 
     /* Açılış beklemesi: dönen küçük yıldız */
     #boot { position: fixed; inset: 0; z-index: 990; background: #04060c; display: flex; align-items: center; justify-content: center; transition: opacity 0.8s ease; pointer-events: none; }
@@ -4107,9 +4104,10 @@
       ],
       parchment: [
         { title: 'Fısıltıların Kitabı', sub: '', html: `
-          <p>Anahtar kaybolmadı, saklandı. Fısıltıların Kitabı’nı yalnız o açar; ne eşi vardır ne de kopyası.</p>
+          <p>Anahtar kaybolmadı, saklandı. Fısıltıların Kitabı’nı yalnız o açar; ne eşi vardır ne de benzeri.</p>
           <p>Gece karası gümüşten dövüldü. Onu zorla arayan bulamaz. Vakti geldiğinde, kitabı açacak kişiyi anahtar kendisi bulur.</p>
-          <p class="torn-lines">${/* YIRTIK KISIM: buraya gelecek asıl bilgi sonra yazılacak */''}Saklandığı yer ise tam olarak şurasıdır: karların<br>altında kalan eski yolu izleyip ışığın düştüğü yere<br>varınca durmalı ve orada seni bekleyen o küçük<br>işareti bulmalısın, çünkü anahtar onun hemen<br>altında, yalnızca ikinizin bildiği</p>` }
+          <p>Saklandığı yer hâlâ bir gizem. Kitabı son gören, Mar Novu’nun büyükbabası Calypso’ydu. Anlattığına göre orman elfleri onu kara büyüyle açmayı denedi. Lakin kitabın kendi iradesi vardı. Karanlığı hissettiği an biçim değiştirdi ve ortadan kayboldu.</p>
+          <p class="torn-lines">Calypso onun yeni hâlini yalnızca bir kez gördü ve torununa şunu fısıldadı: “Onu kitap sanıp aramayın.<br><span id="torn-end">O artık bir</span></p>` }
       ]
     };
     // Parşömenin yırtık alt köşesi: aynı kırık çizgi hem kağıdı keser hem lif lif kenarı çizer
@@ -4118,11 +4116,11 @@
       const keep = seed; seed = 77123;
       const tear = [];
       for (let i = 0; i <= 46; i++) {
-        const t = i / 46, x = 100 - t * 82, y = 63 + 37 * Math.pow(t, 0.62);
+        const t = i / 46, x = t < 0.72 ? 100 - t / 0.72 * 58 : 42 - (t - 0.72) / 0.28 * 16, y = t < 0.72 ? 76 + 8 * Math.pow(t / 0.72, 0.8) : 84 + 15.5 * Math.pow((t - 0.72) / 0.28, 1.25);   // sağdan sola uzanır, son sözün bittiği yerde aşağı döner
         const j = (i === 0 || i === 46) ? 0 : 1;
         tear.push([x + rr(-1.5, 1.5) * j, y + (rr(-1.5, 1.5) + (i % 5 === 2 ? 2 : 0)) * j]);
       }
-      tear[46] = [16, 99.6];
+      tear[46] = [25, 99.8];
       tornLine.push(...tear);
       seed = keep;
     })();
@@ -4135,7 +4133,23 @@
       const pts = [px(-20, -20), px(w - 38, -20), ...tornLine.map(([x, y]) => px(Math.min(x / 100 * w - 8 - 7, w - 38), y / 100 * h - 6 - 7)), px(-20, h + 40)];
       b.style.clipPath = b.style.webkitClipPath = `polygon(${pts.join(',')})`;
     }
-    window.addEventListener('resize', () => requestAnimationFrame(clipTorn));
+    // Yazı, son söz ("O artık bir") yırtığa değmeden sığacak en büyük boyda yazılır
+    function fitTorn() {
+      const b = $('ms-page-content'), S = b.parentElement; b.style.fontSize = b.style.lineHeight = '';
+      if (docName !== 'parchment') return;
+      const w = S.clientWidth + 16, h = S.clientHeight + 16, o = S.getBoundingClientRect();
+      const tearY = (x) => { let y = h; for (let i = 1; i < tornLine.length; i++) { const [a, p] = tornLine[i - 1], [c, q] = tornLine[i], lo = Math.min(a, c) / 100 * w, hi = Math.max(a, c) / 100 * w; if (x >= lo && x <= hi) y = Math.min(y, Math.min(p, q) / 100 * h); } return y; };
+      for (let f = 20; f >= 11.5; f -= 0.25) {
+        b.style.fontSize = f + 'px'; b.style.lineHeight = f > 16 ? 1.42 : 1.34;
+        const e = $('torn-end').getBoundingClientRect(), last = b.lastElementChild.getClientRects ? b.lastElementChild : null, r = document.createRange(); r.selectNodeContents(last);
+        const ok = [...r.getClientRects()].every(q => { for (let x = q.left; x <= q.right; x += 6) if (q.bottom - o.top + 6 + 5 > tearY(x - o.left + 8)) return false; return true; });
+        if (ok && b.scrollHeight <= b.clientHeight + 1 && e.bottom < o.bottom - 14) break;
+      }
+      // Kalan boşluk son paragrafın üstüne verilir: son söz yırtığın dibine iner
+      const last = b.lastElementChild, fits = () => { const r = document.createRange(); r.selectNodeContents(last); return [...r.getClientRects()].every(q => { for (let x = q.left; x <= q.right; x += 6) if (q.bottom - o.top + 11 > tearY(x - o.left + 8)) return false; return true; }) && $('torn-end').getBoundingClientRect().bottom < o.top + h * 0.915; };
+      for (let m = 12; m < 60; m += 2) { last.style.marginTop = m + 'px'; if (!fits()) { last.style.marginTop = (m - 2) + 'px'; break; } }
+    }
+    window.addEventListener('resize', () => requestAnimationFrame(() => { fitTorn(); clipTorn(); }));
     function openDoc(name) {
       playParchmentSound(0.75);
       closeBagDrawer();
@@ -4144,7 +4158,7 @@
       const o = $('manuscript-overlay');
       o.classList.toggle('parchment', name === 'parchment');
       o.style.display = 'flex';
-      clipTorn();
+      fitTorn(); clipTorn();
     }
     function closeManuscript() {
       playParchmentSound(0.55);
@@ -4480,7 +4494,7 @@
       };
       const near = (v, c, r) => Math.max(0, 1 - Math.abs(v - c) / r);
       if (kind === 'whisper') {
-        const ry = 38, line = (c) => { c.beginPath(); c.moveTo(w + 60, h * 0.55); tornLine.forEach(([x, y]) => c.lineTo(x / 100 * w, y / 100 * h)); c.lineTo(w * 0.1, h + 60); c.lineTo(w + 60, h + 60); c.fill(); };
+        const ry = 38, line = (c) => { c.beginPath(); c.moveTo(w + 60, h * 0.74); tornLine.forEach(([x, y]) => c.lineTo(x / 100 * w, y / 100 * h)); c.lineTo(w * 0.235, h + 60); c.lineTo(w + 60, h + 60); c.fill(); };
         const cut = carveMask(w, h, 1, line), cutSoft = carveMask(w, h, 6, line);
         const knob = carveMask(w, h, 2, (c) => { for (const s of [1, -1]) { const x = cx + s * (cx - 30); c.fillRect(x - 6, ry - 25, 12, 50); c.fillRect(x + s * 8 - 6, ry - 11, 14, 22); c.beginPath(); c.arc(x + s * 14, ry, 13, 0, 7); c.fill(); } });
         const ghost = carveMask(w, h, 1, (c) => { c.lineWidth = 5; for (const s of [1, -1]) { c.save(); c.translate(cx, h * 0.93); c.scale(s, 1); vine(c, -120, 0, 150, -0.3); c.restore(); } });
@@ -4809,7 +4823,7 @@
       brush.stamp = makeCanvas(18, Math.round(B.w * 2), (c, w, h) => {
         const n = type === 'feather' ? 15 : type === 'bristle' ? 24 : 38;
         for (let i = 0; i < n; i++) {
-          const q = (i + 0.5) / n * 2 - 1, a = B.str * rr(0.45, 1.15) * (1 - Math.pow(Math.abs(q), 5)), y = (q * 0.5 + 0.5) * h, r = h / n * rr(0.8, 1.5);
+          const q = (i + 0.5) / n * 2 - 1, a = B.str * rr(0.45, 1.15) * Math.pow(1 - q * q, 0.9) * (Math.abs(q) > 0.55 ? rr(0.15, 1.25) : 1), y = (q * 0.5 + 0.5) * h, r = h / n * rr(0.8, 1.5);
           const g = c.createRadialGradient(9, y, 0, 9, y, r + 3); g.addColorStop(0, `rgba(0,0,0,${Math.min(1, a)})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, y - r - 3, 18, r * 2 + 6);
         }
       });
@@ -4880,7 +4894,10 @@
       for (let i = 1; i <= n; i++) {
         const x = x0 + dx * i / n, y = y0 + dy * i / n;
         dustCtx.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR); dustCtx.rotate(ang);
-        dustCtx.drawImage(brush.stamp, -9, -B.w / 2, 18, B.w);
+        // Kıllar her an aynı yere değmez: izin kenarı düzensiz ve yumuşak kalır
+        brush.path = (brush.path || 0) + L / n;
+        const bw = B.w * (0.86 + noise2(brush.path * 0.045, 3) * 0.34), off = (noise2(brush.path * 0.03, 40) - 0.5) * B.w * 0.20;
+        dustCtx.drawImage(brush.stamp, -9, off - bw / 2, 18, bw);
         for (let s = -B.w / 2; s <= B.w / 2; s += 9) {
           const gx = (x - uy * s) / cw | 0, gy = (y + ux * s) / ch | 0; if (gx < 0 || gy < 0 || gx >= GX || gy >= GY) continue;
           const g = gy * GX + gx, r = d.grid[g] * B.str * 0.30; d.grid[g] -= r; d.left -= r; lifted += r;
@@ -4988,19 +5005,11 @@
     });
     function endStroke() {
       if (!brush.down) return;
-      brush.down = false; brushSoundStop(); finishDustIfClean();
+      brush.down = false; brushSoundStop();
     }
     window.addEventListener('pointerup', endStroke);
     window.addEventListener('pointercancel', endStroke);
-    function finishDustIfClean() {   // tozun çoğu gidince kalanı kendiliğinden uçar
-      const d = dust[currentIndex]; if (!d || d.cleared || d.left > d.total * 0.32) return;
-      d.cleared = true;
-      dustCanvas.classList.add('fading');
-      motes.forEach(m => { m.vx += rr(2, 9); m.vy -= rr(1, 6); m.life = Math.min(m.life, 1.3); });
-      playWindSound(1.3); releaseBrush();
-      const idx = currentIndex;
-      setTimeout(() => { if (liveDust === idx) dustCtx.clearRect(0, 0, dustCanvas.width, dustCanvas.height); dustCanvas.classList.remove('fading'); }, 950);
-    }
+    // Sayfa yalnızca fırçanın değdiği yerde temizlenir; toz hiçbir zaman kendiliğinden kaybolmaz
 
     /* =========================================================
        10. SAYFA ÇEVİRME: kağıt yalnızca parmak hareket ettikçe hareket eder
