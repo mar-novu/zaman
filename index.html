@@ -403,25 +403,8 @@
     .manuscript-scroll {
       position: relative;
       width: min(92vw, 430px);
-      height: min(76vh, 560px);
-      /* Eski, yıpranmış ve lekeli parşömen görünümü */
-      background:
-        radial-gradient(circle at 18% 14%, rgba(74, 48, 22, 0.36) 0%, transparent 28%),
-        radial-gradient(circle at 86% 78%, rgba(62, 38, 16, 0.44) 0%, transparent 32%),
-        radial-gradient(circle at 50% 50%, rgba(255, 246, 224, 0.35) 0%, transparent 68%),
-        linear-gradient(155deg, #dcc296 0%, #c6a470 48%, #a8834e 100%);
-      /* Kenarları hafif aşınmış antik form */
-      clip-path: polygon(
-        1% 2%, 14% 0.5%, 29% 1.8%, 48% 0.4%, 67% 1.6%, 85% 0.3%, 99% 2%,
-        98.5% 19%, 99.8% 38%, 98.2% 57%, 99.6% 78%, 98.5% 98%,
-        83% 99.4%, 64% 98.1%, 45% 99.6%, 24% 98.2%, 2% 99.2%,
-        1.2% 79%, 0.2% 58%, 1.5% 36%, 0.4% 17%
-      );
-      box-shadow:
-        0 25px 60px rgba(0, 0, 0, 0.95),
-        inset 0 0 55px rgba(58, 34, 12, 0.65),
-        inset 0 0 18px rgba(32, 18, 6, 0.75);
-      padding: 28px 26px 22px;
+      height: min(82vh, 600px);
+      padding: 36px 40px 30px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -451,17 +434,20 @@
       pointer-events: none;
     }
 
+    /* Kapatma: kızıl mum mühür */
     .ms-close-btn {
       position: absolute;
-      top: 14px;
-      right: 16px;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(54, 30, 12, 0.85);
-      border: 1px solid #d4af6a;
-      color: #f4d89e;
-      font-size: 16px;
+      top: 20px;
+      right: 22px;
+      width: 36px;
+      height: 36px;
+      border-radius: 47% 53% 50% 50% / 52% 48% 54% 46%;
+      background: radial-gradient(circle at 34% 28%, #d8463a 0%, #a01a16 38%, #6a0c0b 78%);
+      border: none;
+      box-shadow: 0 3px 6px rgba(30, 8, 0, 0.6), inset 0 0 0 4px rgba(120, 14, 12, 0.7), inset 0 0 0 5px rgba(255, 150, 120, 0.22);
+      color: #3f0504;
+      text-shadow: 0 1px 0 rgba(255, 160, 130, 0.5);
+      font-size: 15px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -516,13 +502,13 @@
     }
 
     .ms-nav-btn {
-      background: rgba(58, 33, 14, 0.85);
-      border: 1px solid #c99a49;
-      color: #f5deb3;
+      background: none;
+      border: none;
+      border-bottom: 1.5px solid rgba(110, 26, 14, 0.7);
+      color: #5e160c;
       font-family: 'Metamorphous', Georgia, serif;
-      font-size: 12px;
-      padding: 6px 14px;
-      border-radius: 6px;
+      font-size: 14px;
+      padding: 8px 6px 4px;
       cursor: pointer;
     }
 
@@ -833,11 +819,15 @@
     .hand.hard { font-size: 1.14em; -webkit-text-stroke: 0.8px #140c16; transform: rotate(-2deg); }
     .ink-drop { position: absolute; opacity: 0.86; pointer-events: none; }
     #manuscript-overlay.parchment .ms-body { font-size: clamp(18px, 4.8vw, 21px); line-height: 1.5; }
-    #manuscript-overlay.parchment .ms-title { color: #7d1712; }
-    #tear-edge { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-    #tear-edge polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-    #manuscript-overlay.parchment #tear-edge { display: block; }
-    #manuscript-overlay.parchment .manuscript-scroll { clip-path: var(--torn); box-shadow: inset 0 0 55px rgba(58, 34, 12, 0.6); }
+    #manuscript-overlay.parchment .ms-title { color: #6e0f0b; text-shadow: none; font-size: 22px; }
+    .manuscript-scroll::before { content: ''; position: absolute; inset: -6px -8px -10px; z-index: -1; background: var(--sheet-manuscript) center / 100% 100% no-repeat; pointer-events: none; }
+    .manuscript-scroll { isolation: isolate; }
+    #manuscript-overlay.diary .manuscript-scroll::before { background-image: var(--sheet-diary); }
+    #manuscript-overlay.parchment .manuscript-scroll::before { background-image: var(--sheet-whisper); }
+    #manuscript-overlay.parchment .manuscript-scroll { padding: 64px 40px 28px; }
+    #manuscript-overlay.parchment .ms-close-btn { top: 48px; right: 24px; }
+    #manuscript-overlay.parchment .ms-header { border-bottom-color: rgba(60, 22, 6, 0.55); }
+    #manuscript-overlay.parchment .ms-body { color: #210b02; text-shadow: 0 0 4px rgba(248, 208, 142, 0.85), 0 0 2px rgba(248, 208, 142, 0.6); }
     #manuscript-overlay.parchment .ms-body { justify-content: flex-start; }
     .ms-body .torn-lines { text-align: left; white-space: nowrap; }
 
@@ -900,8 +890,6 @@
        ========================================================= -->
   <div id="manuscript-overlay">
     <div class="manuscript-scroll">
-      <div class="manuscript-stain-1"></div>
-      <div class="manuscript-stain-2"></div>
       <button class="ms-close-btn" onclick="closeManuscript()">✕</button>
 
       <div class="ms-header">
@@ -909,7 +897,6 @@
         <div class="ms-subtitle" id="ms-page-sub"></div>
       </div>
 
-      <svg id="tear-edge" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="ms-body" id="ms-page-content"></div>
 
       <div class="ms-nav" id="ms-nav">
@@ -4126,6 +4113,7 @@
       ]
     };
     // Parşömenin yırtık alt köşesi: aynı kırık çizgi hem kağıdı keser hem lif lif kenarı çizer
+    const tornLine = [];   // yırtığın çizgisi, kâğıdın yüzdesi olarak
     (function tearParchment() {
       const keep = seed; seed = 77123;
       const tear = [];
@@ -4135,13 +4123,19 @@
         tear.push([x + rr(-1.5, 1.5) * j, y + (rr(-1.5, 1.5) + (i % 5 === 2 ? 2 : 0)) * j]);
       }
       tear[46] = [16, 99.6];
-      const P = [[1, 2], [14, 0.5], [29, 1.8], [48, 0.4], [67, 1.6], [85, 0.3], [99, 2], [98.5, 19], [99.8, 38], ...tear, [2, 99.2], [1.2, 79], [0.2, 58], [1.5, 36], [0.4, 17]];
-      document.documentElement.style.setProperty('--torn', `polygon(${P.map(p => p.map(v => v.toFixed(2) + '%').join(' ')).join(',')})`);
-      const line = tear.map(p => p.map(v => v.toFixed(2)).join(',')).join(' ');
-      $('tear-edge').innerHTML = `<polyline points="${line}" stroke="rgba(58,30,8,0.55)" stroke-width="15"/><polyline points="${line}" stroke="#f1ddb0" stroke-width="7"/><polyline points="${line}" stroke="rgba(120,78,34,0.6)" stroke-width="1.5"/>`;
+      tornLine.push(...tear);
       seed = keep;
     })();
     let docName = 'manuscript';
+    // Yazı, kâğıdın yırtıldığı yerde kesilir
+    function clipTorn() {
+      const b = $('ms-page-content'), S = b.parentElement;
+      if (docName !== 'parchment') { b.style.clipPath = b.style.webkitClipPath = ''; return; }
+      const X = b.offsetLeft, Y = b.offsetTop, w = S.clientWidth + 16, h = S.clientHeight + 16, px = (x, y) => `${(x - X).toFixed(1)}px ${(y - Y).toFixed(1)}px`;
+      const pts = [px(-20, -20), px(w - 38, -20), ...tornLine.map(([x, y]) => px(Math.min(x / 100 * w - 8 - 7, w - 38), y / 100 * h - 6 - 7)), px(-20, h + 40)];
+      b.style.clipPath = b.style.webkitClipPath = `polygon(${pts.join(',')})`;
+    }
+    window.addEventListener('resize', () => requestAnimationFrame(clipTorn));
     function openDoc(name) {
       playParchmentSound(0.75);
       closeBagDrawer();
@@ -4150,6 +4144,7 @@
       const o = $('manuscript-overlay');
       o.classList.toggle('parchment', name === 'parchment');
       o.style.display = 'flex';
+      clipTorn();
     }
     function closeManuscript() {
       playParchmentSound(0.55);
@@ -4469,6 +4464,101 @@
       });
       seed = keep; return cv;
     }
+    /* Belgelerin kâğıtları birbirinden farklıdır:
+         manuscript: iplikle ciltlenmiş, tezhip çerçeveli açık renk deri yaprak
+         diary: Mar Novu'nun defterinden koparılmış, buruşmuş, çizgili kâğıt
+         whisper: isten kararmış, yanık ve delik, köşesi yırtık kadim tomar */
+    function carveSheet(kind) {
+      const w = 520, h = 780, N = w * h, cx = w / 2, keep = seed; seed = kind === 'manuscript' ? 1204 : kind === 'diary' ? 1939 : 666;
+      const o = seed % 97, Z = new Float32Array(N), A = new Float32Array(N), burn = new Float32Array(N), wear = new Float32Array(N), cord = new Float32Array(N); let cv;
+      // Buruşturulup açılmış kâğıt: rastgele yönlerde düz kat izleri, aralarında eğik düzlemler
+      const folds = Array.from({ length: kind === 'whisper' ? 17 : 21 }, () => { const a = rnd() * Math.PI; return [Math.cos(a), Math.sin(a), rr(0.08, 0.92) * w * Math.cos(a) + rr(0.05, 0.95) * h * Math.sin(a), rr(0.05, 0.13) * (rnd() < 0.5 ? -1 : 1), rnd() * 90]; });
+      const crumple = (x, y) => {
+        let z = 0, m = 0; const wx = x + (noise2(x * 0.03, y * 0.03 + 60) - 0.5) * 16, wy = y + (noise2(x * 0.03 + 60, y * 0.03) - 0.5) * 16;
+        for (const [a, b, c, k, q] of folds) { const d = Math.abs(a * wx + b * wy - c), on = smooth(0.36, 0.6, noise2(x * 0.010 + q, y * 0.010)); z += Math.min(d, 46) * k * on; m = Math.max(m, (1 - Math.min(1, d / 1.7)) * on); }
+        return [z, m];
+      };
+      const near = (v, c, r) => Math.max(0, 1 - Math.abs(v - c) / r);
+      if (kind === 'whisper') {
+        const ry = 38, line = (c) => { c.beginPath(); c.moveTo(w + 60, h * 0.55); tornLine.forEach(([x, y]) => c.lineTo(x / 100 * w, y / 100 * h)); c.lineTo(w * 0.1, h + 60); c.lineTo(w + 60, h + 60); c.fill(); };
+        const cut = carveMask(w, h, 1, line), cutSoft = carveMask(w, h, 6, line);
+        const knob = carveMask(w, h, 2, (c) => { for (const s of [1, -1]) { const x = cx + s * (cx - 30); c.fillRect(x - 6, ry - 25, 12, 50); c.fillRect(x + s * 8 - 6, ry - 11, 14, 22); c.beginPath(); c.arc(x + s * 14, ry, 13, 0, 7); c.fill(); } });
+        const ghost = carveMask(w, h, 1, (c) => { c.lineWidth = 5; for (const s of [1, -1]) { c.save(); c.translate(cx, h * 0.93); c.scale(s, 1); vine(c, -120, 0, 150, -0.3); c.restore(); } });
+        const holes = [[34, 236, 13], [47, 262, 6], [486, 402, 15], [472, 428, 5], [40, 566, 17], [62, 590, 6], [54, 640, 9], [488, 176, 8]];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x, n = noise2(x * 0.035 + o, y * 0.035), f = noise2(x * 0.22, y * 0.22 + o), g = noise2(x * 0.6 + 3, y * 0.6);
+          let d = Math.min(x - 24, w - 24 - x, h - 26 - y) + (noise2(x * 0.026 + 9, y * 0.026 + o) - 0.5) * 34 + (f - 0.5) * 17 + (g - 0.5) * 4;
+          for (const [a, b, r] of holes) d = Math.min(d, Math.hypot(x - a, y - b) - r + (f - 0.5) * 9);
+          const sheet = y > ry ? clamp01(d + 0.5) * (1 - smooth(0.42, 0.58, cut[i])) : 0;
+          burn[i] = 1 - smooth(1, 12 + n * 22, d);
+          // Kırış kırış yüzey ve eski katlama izleri
+          const [cz, cr] = crumple(x, y), fold = Math.max(near(y, h * 0.36, 5), near(y, h * 0.66, 5)) * (0.5 + f * 0.7);
+          wear[i] = Math.max(cr * 0.7, fold);
+          let z = 10 + n * 11 + f * 2.6 + g * 1.0 + 5 * Math.sin(y * 0.021 + n * 2) - burn[i] * 6 + cz * 0.9 - fold * 4;
+          const q = Math.abs(y - ry) / 20, rx = x > 34 && x < w - 34; cord[i] = 0;
+          if (q < 1 && rx) { z = 16 + 24 * Math.sqrt(1 - q * q) + noise2(x * 0.02, y * 0.4) * 3; cord[i] = 1; }
+          z = Math.max(z, knob[i] * 40); Z[i] = z; A[i] = Math.max(sheet, cord[i], smooth(0.35, 0.65, knob[i]));
+        }
+        cv = lightRelief(w, h, Z, A, (x, y, i, up) => {
+          const n = noise2(x * 0.016 + 7, y * 0.016 + o), f = noise2(x * 0.45, y * 0.45), soot = smooth(0.52, 0.80, noise2(x * 0.011 + 51, y * 0.011)), rust = smooth(0.60, 0.78, noise2(x * 0.03 + 71, y * 0.012));
+          const s = (0.32 + up * 1.0) * (0.76 + n * 0.40 + (f - 0.5) * 0.16), c = Math.exp(-(Math.pow((x - cx) / 250, 4) + Math.pow((y - h * 0.45) / 390, 4)));
+          let p = mix3([164 * s, 112 * s, 58 * s], [242 * s, 200 * s, 134 * s], c);
+          p = mix3(p, [118 * s, 62 * s, 26 * s], rust * 0.26); p = mix3(p, [58 * s, 38 * s, 24 * s], soot * 0.20);
+          p = mix3(p, [236 * s, 200 * s, 142 * s], wear[i] * 0.34); p = mix3(p, [70, 34, 14], ghost[i] * 0.30);
+          if (cord[i]) p = [176 * s, 126 * s, 70 * s];
+          else {
+            p = mix3(p, [30 * s + 4, 15 * s + 2, 6 * s + 1], burn[i] * 0.96);
+            p = mix3(p, [240 * s, 212 * s, 160 * s], smooth(0.02, 0.22, cutSoft[i]) * (0.55 + f * 0.6) * (1 - burn[i] * 0.7));   // yırtıkta açılan lifler
+            p = p.map(v => v * (0.42 + 0.58 * smooth(ry + 18, ry + 52, y)));   // çubuğun gölgesi
+          }
+          const m = smooth(0.34, 0.62, knob[i]); return m > 0 ? mix3(p, metalAt(clamp01(up + 0.02 + (f - 0.5) * 0.2), [40, 22, 8], [150, 100, 40], [246, 214, 146]), m) : p;
+        });
+      } else {
+        const codex = kind === 'manuscript', holesY = [0.10, 0.28, 0.46, 0.64, 0.82, 0.94].map(v => v * h);
+        const red = carveMask(w, h, 1, (c) => {
+          if (codex) { c.lineWidth = 3; c.strokeRect(43, 34, w - 78, h - 74); c.lineWidth = 1.4; c.strokeRect(51, 42, w - 94, h - 90); [[43, 34], [w - 35, 34], [43, h - 40], [w - 35, h - 40]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y - 15); c.lineTo(x + 15, y); c.lineTo(x, y + 15); c.lineTo(x - 15, y); c.fill(); }); }
+          else { c.lineWidth = 2; c.beginPath(); c.moveTo(64, 0); c.lineTo(62, h); c.stroke(); }
+        });
+        const blue = carveMask(w, h, 1, (c) => {
+          if (codex) { c.lineWidth = 4; const y = h - 40; for (const s of [1, -1]) { c.save(); c.translate(cx + 4, 34); c.scale(s, 1); vine(c, 12, 0, 66, 0.12); c.restore(); } [[43, h * 0.5], [w - 35, h * 0.5]].forEach(([x, q]) => { for (let k = -2; k <= 2; k++) { c.beginPath(); c.arc(x, q + k * 17, k ? 4 : 7.5, 0, 7); c.fill(); } }); }
+          else { c.lineWidth = 1.5; for (let y = 92; y < h - 60; y += 33) { c.beginPath(); c.moveTo(30, y); c.lineTo(w - 24, y + 2); c.stroke(); } }
+        });
+        const gilt = carveMask(w, h, 1, (c) => { if (codex) { [[43, 34], [w - 35, 34], [43, h - 40], [w - 35, h - 40]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 6.5, 0, 7); c.fill(); }); [[43, h * 0.5], [w - 35, h * 0.5], [cx + 4, 34]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 4.6, 0, 7); c.fill(); }); } });
+        const thread = carveMask(w, h, 1, (c) => { if (codex) { c.lineWidth = 6; c.lineCap = 'round'; for (let k = 0; k < holesY.length - 1; k += 1) { c.beginPath(); if (k % 2 === 0) { c.moveTo(27, holesY[k]); c.quadraticCurveTo(30, (holesY[k] + holesY[k + 1]) / 2, 27, holesY[k + 1]); } c.stroke(); } holesY.forEach(y => { c.beginPath(); c.moveTo(27, y); c.lineTo(6, y + 2); c.stroke(); }); } });
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x, n = noise2(x * 0.03 + o, y * 0.03), f = noise2(x * 0.25 + o, y * 0.25), g = noise2(x * 0.6, y * 0.6 + o);
+          let d = codex ? Math.min(x - 12, w - 14 - x, y - 12, h - 20 - y) + (noise2(x * 0.014 + 5, y * 0.014 + o) - 0.5) * 17 + (f - 0.5) * 3.5
+            : Math.min(x - 17 + Math.sin(y * 0.55) * 2.6 + (f - 0.5) * 13, w - 13 - x + (f - 0.5) * 2, y - 13 + (f - 0.5) * 2, h - 20 - y + (f - 0.5) * 2 + (n - 0.5) * 6);
+          if (!codex) d = Math.min(d, (w - 13 - x) + (h - 20 - y) - 46 + (f - 0.5) * 10, (x - 13) * 0.8 + (y - 13) - 24 + (f - 0.5) * 6);
+          A[i] = clamp01(d + 0.5); burn[i] = 1 - smooth(0, codex ? 26 : 13, d);
+          let z;
+          if (codex) z = 8 + n * 5 + noise2(x * 0.012, y * 0.012 + 9) * 9 + f * 0.9 + g * 0.45 + 5 * Math.sin(x * 0.012 + n * 2.5) - burn[i] * 3;
+          else {   // avuçta buruşturulup açılmış kâğıt
+            const [cz, cr] = crumple(x, y); wear[i] = Math.max(cr, near(y, h * 0.5, 3) * 0.8); z = 12 + cz + n * 4 + f * 0.9 + g * 0.5 - near(y, h * 0.5, 5) * 3;
+          }
+          if (codex) { for (const q of holesY) { const e = Math.hypot(x - 27, y - q); if (e < 8) z -= 5 * (1 - e / 8); } z += thread[i] * 13; }
+          Z[i] = z;
+        }
+        const ring = [w * 0.72, h * 0.86, 66];
+        cv = lightRelief(w, h, Z, A, (x, y, i, up) => {
+          const n = noise2(x * 0.013 + 7, y * 0.013 + o), f = noise2(x * 0.5, y * 0.5), fade = 0.62 + noise2(x * 0.07 + 3, y * 0.07) * 0.5;
+          const s = (0.36 + up * 0.98) * ((codex ? 0.90 : 0.86) + n * 0.24 + (f - 0.5) * (codex ? 0.07 : 0.12));
+          let p = codex ? [236 * s, 214 * s, 168 * s] : [206 * s, 186 * s, 148 * s];
+          const spot = smooth(0.48, 0.80, noise2(x * 0.017 + 90, y * 0.017 + o) * 0.6 + noise2(x * 0.05 + 20, y * 0.05) * 0.28 + f * 0.12); p = mix3(p, codex ? [206 * s, 164 * s, 104 * s] : [150 * s, 118 * s, 78 * s], spot * 0.42);
+          p = mix3(p, codex ? [168 * s, 116 * s, 60 * s] : [122 * s, 92 * s, 56 * s], burn[i] * 0.72);
+          if (!codex) {
+            p = mix3(p, [236 * s, 222 * s, 190 * s], wear[i] * 0.38);
+            const e = Math.hypot(x - ring[0], y - ring[1]) + (noise2(x * 0.05, y * 0.05) - 0.5) * 5; p = mix3(p, [96 * s, 56 * s, 24 * s], Math.max(near(e, ring[2], 4.5) * 0.55, e < ring[2] ? 0.10 : 0));   // bardak izi
+            p = mix3(p, [140, 44, 34], red[i] * 0.34); return mix3(p, [72, 84, 108], blue[i] * 0.26);
+          }
+          p = mix3(p, [146, 28, 20], red[i] * fade * 0.86); p = mix3(p, [28, 58, 98], blue[i] * fade * 0.82); p = mix3(p, metalAt(clamp01(up + 0.12), ...GOLD), gilt[i]);
+          for (const q of holesY) { const e = Math.hypot(x - 27, y - q); if (e < 6) p = mix3(p, [30, 16, 8], 1 - e / 6); }
+          return mix3(p, [(0.35 + up) * 150 * (0.8 + 0.3 * Math.sin((x + y) * 1.1)), (0.35 + up) * 112 * (0.8 + 0.3 * Math.sin((x + y) * 1.1)), (0.35 + up) * 66], smooth(0.3, 0.6, thread[i]));
+        });
+      }
+      seed = keep; return cv;
+    }
+
     // Toplama ekranının çerçevesi. bronze: menderes işlemeli, yeşermiş tunç; chest: altın ve kızıl kadife; scroll: yanık kenarlı parşömen
     function carveFrame(kind) {
       const w = 520, h = 620, N = w * h, cx = w / 2, keep = seed; seed = kind === 'bronze' ? 3300 : kind === 'chest' ? 1520 : 907;
@@ -4923,7 +5013,8 @@
 
     function getPageHTML(idx) {
       const tpl = $(`page-${idx}`);
-      return tpl ? tpl.innerHTML : '';
+      // Düğmenin durumu burada belirlenir: duran sayfa, alttaki sayfa ve çevrilen kopyalar hep aynı görünür
+      return tpl ? (state.hasChestKey ? tpl.innerHTML.replace('style="display: none;" aria-label="Hediyelere', 'style="display: inline-block;" aria-label="Hediyelere') : tpl.innerHTML) : '';
     }
     function showBackButton() { const b = topLayer.querySelector('.back-to-tree'); if (b) b.style.display = 'inline-block'; }
     function dustCopy(idx) {
@@ -5182,6 +5273,7 @@
       collectFaces.bronze = carveStone('Topla', 4211, true); await breathe();
       collectFaces.chest = carveRoyal('Topla'); await breathe();
       collectFaces.scroll = carveScroll('Topla'); await breathe();
+      for (const k of ['manuscript', 'diary', 'whisper']) { await cssPicture('--sheet-' + k, carveSheet(k)); await breathe(); }
       for (const k of ['bronze', 'chest', 'scroll']) { await cssPicture('--frame-' + k, carveFrame(k)); await breathe(); }
       await Promise.all([cssPicture('--btn-film', carveFilm('Videoyu Bitir', '(Test)')), cssPicture('--btn-gift', carveGift('Hediyelere Dön'))]); await breathe();
       camera.layers.mask = bookCam.layers.mask = ALL;
