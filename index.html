@@ -560,6 +560,17 @@
       pointer-events: none;
     }
 
+    /* Toplama ekranı: her eşya kendi çerçevesinde durur */
+    #collect-modal.framed { box-sizing: border-box; width: min(90vw, 344px); aspect-ratio: 520 / 620; border: none; border-radius: 0; box-shadow: none; padding: 13% 12% 11%; justify-content: center; gap: 8px; background: none center / 100% 100% no-repeat; }
+    #collect-modal.framed .collect-title { font-size: clamp(15px, 4.4vw, 17.5px); white-space: nowrap; }
+    #collect-modal.framed #modal-key-canvas { width: 126px; height: 126px; margin-top: 10px; }
+    #collect-modal.bronze { background-image: var(--frame-bronze); }
+    #collect-modal.chest { background-image: var(--frame-chest); }
+    #collect-modal.scroll { background-image: var(--frame-scroll); }
+    #collect-modal.bronze .collect-title { color: #f0bf83; text-shadow: 0 2px 2px #000, 0 -1px 0 rgba(0,0,0,0.8); }
+    #collect-modal.chest .collect-title { color: #ffe9a8; text-shadow: 0 2px 3px #2a0208; }
+    #collect-modal.scroll .collect-title { color: #3b1c0a; text-shadow: 0 1px 0 rgba(255,240,205,0.45); }
+
     /* Topla: tunç anahtar için taş ve tunç, altın anahtar için kraliyet arması */
     #collect-btn.carved { padding: 0; border: none; outline: none; background: none; box-shadow: none; width: 214px; height: 92px; margin: 2px 0 -8px; }
     #collect-btn.carved.royal { width: 244px; height: 128px; margin: 0 0 -8px; }
@@ -2858,10 +2869,22 @@
         return sign;
       };
       signs.year = board(1.62, 0.66, 2.24, 0.055, (c, x, y, h, [t]) => { c.font = '330px Metamorphous, Georgia, serif'; c.fillText(t, x, y + 12, 960); });
-      signs.clock = board(1.56, 0.62, 1.545, -0.03, (c, x, y, h, [time, date]) => {
-        c.font = '186px Metamorphous, Georgia, serif'; c.fillText(time, x, y - h * 0.17, 950);
+      signs.clock = board(1.56, 0.62, 1.545, -0.03, (c, x, y, h, [date]) => {
         c.font = '146px Almendra, Georgia, serif'; c.fillText(date, x, y + h * 0.27, 960); c.strokeStyle = c.fillStyle; c.lineWidth = 3; c.strokeText(date, x, y + h * 0.27, 960);
       });
+      // Saniye her değiştiğinde yalnızca bu küçük yazı yenilenir, tabela yeniden çizilmez
+      const tw = 1024, th = 224, tcv = makeCanvas(tw, th, () => {}), tmap = tex(tcv);
+      const timePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.56 * th / tw), std({ map: tmap, transparent: true, depthWrite: false, roughness: 0.9 }));
+      timePlane.position.set(0, 0.62 * 0.17, 0.0415); timePlane.receiveShadow = true; signs.clock.group.add(timePlane);
+      signs.time = { plane: timePlane, paint(text) {
+        const c = tcv.getContext('2d'); c.clearRect(0, 0, tw, th); c.font = '172px Metamorphous, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const D = 126, K = 56, total = 6 * D + 2 * K;   // her rakam kendi yerinde durur, yazı titremez
+        [['rgba(226,204,170,0.46)', 3, 5], ['rgba(20,10,5,0.96)', 0, 0]].forEach(([col, ox, oy]) => {
+          c.fillStyle = col; let x = (tw - total) / 2;
+          for (const ch of text) { const a = ch === ':' ? K : D; c.fillText(ch, x + a / 2 + ox, th / 2 + oy); x += a; }
+        });
+        tmap.needsUpdate = true;
+      } };
       const top = snowCap(0.24, 0.09, 0.24); top.position.set(-0.048, 2.72, 0); leftGroup.add(top);
 
       // Sönmek üzere olan eski fener
@@ -3203,7 +3226,7 @@
       const rust = rustMat('#6a4128');
       const zT = BK.t + 0.06;
       [[1, 0.98], [-1, 0.98], [1, -1.82], [-1, -1.82], [1, -0.42], [-1, -0.42]].forEach(([s, y], k) => {
-        const y0 = k < 2 ? 0.02 : k < 4 ? -0.56 : -0.30;
+        const y0 = k < 2 ? -0.08 : k < 4 ? -0.68 : -0.40;
         const curve = new THREE.CatmullRomCurve3([
           new THREE.Vector3(s * 0.20, y0, zT + 0.12), new THREE.Vector3(s * 0.75, y0 + (y - y0) * 0.42, zT + 0.02), new THREE.Vector3(s * 1.38, y0 + (y - y0) * 0.92, zT + 0.015),
           new THREE.Vector3(s * 1.60, y, zT - 0.13), new THREE.Vector3(s * 1.655, y + 0.01, 0.30), new THREE.Vector3(s * 1.70, y + 0.02, 0.07),
@@ -3222,9 +3245,8 @@
       const EX = (sh, depth, bev, m, z, y = 0, parent = padlock) => P(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 40 }), m, 0, y, z, parent);
       const disc = (r) => { const q = new THREE.Shape(); q.absarc(0, 0, r, 0, Math.PI * 2, false); return q; };
       const gearShape = (r, n, d) => { const q = new THREE.Shape(); for (let i = 0; i < n * 4; i++) { const a = (i - 0.5) / (n * 4) * Math.PI * 2, R0 = i % 4 < 2 ? r : r - d; i ? q.lineTo(Math.cos(a) * R0, Math.sin(a) * R0) : q.moveTo(Math.cos(a) * R0, Math.sin(a) * R0); } return q; };
-      const HY = -0.64;
+      padlock.scale.setScalar(1.22);
       EX(disc(0.52), 0.20, 0.04, lk, 0.045);
-      EX(disc(0.25), 0.18, 0.035, lk, 0.045, HY);
       P(new THREE.TorusGeometry(0.525, 0.040, 14, 72), brass, 0, 0, 0.262);
       P(new THREE.TorusGeometry(0.462, 0.017, 10, 72), brass, 0, 0, 0.292);
       for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; P(new THREE.SphereGeometry(0.019, 10, 8), brass, Math.cos(a) * 0.566, Math.sin(a) * 0.566, 0.262); }
@@ -3232,29 +3254,27 @@
       P(new THREE.CircleGeometry(0.462, 72), std({ map: dialTex, roughness: 0.46, metalness: 0.0, envMapIntensity: 0.55 }), 0, 0, 0.2885);
       // Dakika penceresi: çark döndükçe 39'dan 40'a yuvarlanır
       minuteTex = tex(makeCanvas(256, 512, paintMinutes)); minuteTex.repeat.set(1, 0.5); minuteTex.offset.y = 0.5;
-      P(new THREE.PlaneGeometry(0.106, 0.106), std({ map: minuteTex, roughness: 0.6, envMapIntensity: 0.4 }), 0.066, 0.180, 0.2905).castShadow = false;
+      P(new THREE.PlaneGeometry(0.106, 0.106), std({ map: minuteTex, roughness: 0.6, envMapIntensity: 0.4 }), 0.066, -0.205, 0.2905).castShadow = false;
       const bar = (w, h, x, y) => P(roundedBox(w, h, 0.016, 0.005), brass, x, y, 0.294);
-      bar(0.280, 0.015, 0, 0.240); bar(0.280, 0.015, 0, 0.120); bar(0.015, 0.110, -0.132, 0.18); bar(0.015, 0.110, 0.132, 0.18); bar(0.010, 0.108, 0, 0.18);
+      bar(0.280, 0.015, 0, -0.145); bar(0.280, 0.015, 0, -0.265); bar(0.015, 0.110, -0.132, -0.205); bar(0.015, 0.110, 0.132, -0.205); bar(0.010, 0.108, 0, -0.205);
       // Akrep, yelkovan ve saniye
-      const needle = (g, len, w, ringAt, ringR, z) => {
-        const q = new THREE.Shape(); q.moveTo(-w, -0.07); q.lineTo(w, -0.07); q.lineTo(w * 0.62, len * 0.84); q.lineTo(0, len); q.lineTo(-w * 0.62, len * 0.84); q.lineTo(-w, -0.07);
+      const needle = (g, len, w, ringAt, ringR, z) => {   // ibreler ortadaki anahtar deliğinin çevresindeki halkalara bağlıdır
+        const q = new THREE.Shape(); q.moveTo(-w, 0.098); q.lineTo(w, 0.098); q.lineTo(w * 0.62, len * 0.84); q.lineTo(0, len); q.lineTo(-w * 0.62, len * 0.84); q.lineTo(-w, 0.098);
         P(new THREE.ExtrudeGeometry(q, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }), steel, 0, 0, z, g);
         if (ringR) P(new THREE.TorusGeometry(ringR, 0.0085, 8, 26), steel, 0, ringAt, z + 0.003, g);
+        P(new THREE.TorusGeometry(0.104, w > 0.005 ? 0.0075 : 0.005, 8, 40), steel, 0, 0, z + 0.003, g);
         padlock.add(g);
       };
       needle(clockHands.h, 0.235, 0.0135, 0.165, 0.030, 0.298);
       needle(clockHands.m, 0.375, 0.0100, 0.285, 0.022, 0.308);
       needle(clockHands.s, 0.400, 0.0035, 0, 0, 0.318);
-      const cap = P(new THREE.SphereGeometry(0.028, 18, 12), brass, 0, 0, 0.322); cap.scale.z = 0.6;
-      // Anahtar deliği, anahtarla birlikte dönen çarkın ortasında
-      P(new THREE.TorusGeometry(0.245, 0.022, 10, 44), brass, 0, HY, 0.250);
-      lockGear.position.set(0, HY, 0); padlock.add(lockGear);
-      EX(gearShape(0.208, 16, 0.030), 0.022, 0.005, brass, 0.264, 0, lockGear);
-      P(new THREE.TorusGeometry(0.115, 0.013, 10, 34), brass, 0, 0, 0.296, lockGear);
+      // Anahtar deliği kadranın tam ortasında; göbek anahtarla birlikte döner
+      padlock.add(lockGear);
+      EX(gearShape(0.093, 14, 0.010), 0.034, 0.004, brass, 0.288, 0, lockGear);
+      P(new THREE.TorusGeometry(0.066, 0.007, 10, 34), brass, 0, 0, 0.327, lockGear);
       const hm = new THREE.MeshBasicMaterial({ color: 0x030201 });
-      P(new THREE.CircleGeometry(0.052, 24), hm, 0, 0.022, 0.2955, lockGear); P(new THREE.PlaneGeometry(0.048, 0.14), hm, 0, -0.045, 0.2950, lockGear);
-      [0.8, 2.34, 3.94, 5.48].forEach(a => P(new THREE.SphereGeometry(0.016, 10, 8), lk, Math.cos(a) * 0.152, Math.sin(a) * 0.152, 0.294, lockGear));
-      bookHole.position.set(0, HY + 0.02, 0.298); padlock.add(bookHole);
+      P(new THREE.CircleGeometry(0.030, 24), hm, 0, 0.012, 0.3275, lockGear); P(new THREE.PlaneGeometry(0.028, 0.080), hm, 0, -0.024, 0.3272, lockGear);
+      bookHole.position.set(0, 0, 0.330); padlock.add(bookHole);
       const sc = new THREE.CatmullRomCurve3([[-0.27, 0.1], [-0.27, 0.45], [-0.26, 0.66], [-0.16, 0.82], [0, 0.88], [0.16, 0.82], [0.26, 0.66], [0.27, 0.45], [0.27, 0.36]].map(p => new THREE.Vector3(p[0] + 0.27, p[1], 0)));
       const sm = new THREE.Mesh(new THREE.TubeGeometry(sc, 50, 0.064, 14, false), rustMat('#5a4a3e')); sm.castShadow = true; sm.receiveShadow = true;
       shackle.add(sm); shackle.position.set(-0.27, 0, 0.145); padlock.add(shackle);
@@ -3273,10 +3293,10 @@
       for (let i = 0; i < 60; i++) { c.save(); c.rotate(i * Math.PI / 30); const b = i % 5 === 0; c.fillRect(b ? -6 : -2.5, -488, b ? 12 : 5, 42); c.restore(); }
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '92px Metamorphous, Georgia, serif';
       ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((t, i) => { c.save(); c.rotate(i * Math.PI / 6); c.translate(0, -370); c.scale(t.length > 3 ? 0.70 : 0.86, 1); c.fillText(t, 0, 4); c.restore(); });
-      c.lineWidth = 4; for (const s of [1, -1]) { c.save(); c.scale(s, 1); vine(c, 24, 150, 120, 0.2); c.restore(); }
+      c.lineWidth = 4; for (const s of [1, -1]) { c.save(); c.scale(s, 1); vine(c, 24, -150, 120, -0.2, -1); c.restore(); }
       c.restore();
       // Saat penceresinin sabit yarısı
-      const k = 512 / 0.462; paintDrum(c, m + (-0.066 - 0.053) * k, m - (0.18 + 0.053) * k, 0.106 * k, '19');
+      const k = 512 / 0.462; paintDrum(c, m + (-0.066 - 0.053) * k, m + (0.205 - 0.053) * k, 0.106 * k, '19');
       for (let i = 0; i < 26; i++) {   // mine çatlakları
         let x = rnd() * S, y = rnd() * S, a = rnd() * 7; c.strokeStyle = `rgba(52,28,8,${rr(0.22, 0.55)})`; c.lineWidth = rr(0.7, 1.9);
         c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 14; j++) { a += rr(-0.45, 0.45); x += Math.cos(a) * rr(8, 28); y += Math.sin(a) * rr(8, 28); c.lineTo(x, y); } c.stroke();
@@ -3297,7 +3317,7 @@
       clockHands.s.rotation.z = -turn * Math.PI * 2;
       minuteTex.offset.y = 0.5 * (1 - k);
     }
-    const LOCK_HOME = new THREE.Vector3(0, -0.30, BK.t + 0.04);
+    const LOCK_HOME = new THREE.Vector3(0, -0.40, BK.t + 0.04);
 
     function rustMat(base) {
       const draw = (bump) => makeCanvas(256, 256, (c) => {
@@ -3350,7 +3370,7 @@
     function frameBookCam() {
       const asp = W / H, tanV = Math.tan(bookCam.fov * Math.PI / 360), fit = (w, h) => Math.max(w / (2 * tanV * asp), h / (2 * tanV)) + BK.t;
       const dist = fit(3.95, 5.7), tilt = 0.30;
-      bookFit.lock = Math.min(1, fit(2.5, 3.2) / dist); bookFit.dial = Math.min(1, fit(1.32, 1.75) / dist); bookFit.zoom = Math.min(1, fit(2.7, 3.9) / dist);
+      bookFit.lock = Math.min(1, fit(2.5, 3.2) / dist); bookFit.dial = Math.min(1, fit(1.62, 2.1) / dist); bookFit.zoom = Math.min(1, fit(2.7, 3.9) / dist);
       flames.first.forEach(o => { o.visible = asp < 1; });
       candleLight.position.x = 4.4;   // ışık mumların durduğu taraftan gelir
       bookCam.aspect = asp; bookCam.updateProjectionMatrix();
@@ -3362,7 +3382,7 @@
        4c. ANAHTARI SÜRÜKLEYİP KİLİDE TAKMA
        ========================================================= */
     const puzzles = {
-      lock: { key: forMainScene(createDetailed3DKey('bronze')), hole: bookHole, scene: bookStage, cam: bookCam, scale: 0.60, solved: () => state.bookUnlocked, has: () => state.hasBookKey, done: (t0) => runBookUnlock(t0), depth: 0.02 },
+      lock: { key: forMainScene(createDetailed3DKey('bronze')), hole: bookHole, scene: bookStage, cam: bookCam, scale: 0.44, solved: () => state.bookUnlocked, has: () => state.hasBookKey, done: (t0) => runBookUnlock(t0), depth: 0.02 },
       chest: { key: forMainScene(createDetailed3DKey('chest')), hole: chestHole, scene: scene3D, cam: camera, scale: 0.150, solved: () => state.chestOpened, has: () => state.hasChestKey, done: (t0) => runChestOpen(t0), depth: 0.02 }
     };
     chestPuzzle = puzzles.chest; chestPuzzle.scale *= boxScale;
@@ -3447,16 +3467,22 @@
         _q.setFromRotationMatrix(_basis.makeBasis(x, n, z));
         _p.copy(hp).addScaledVector(n, (0.98 - push * 0.96) * p.scale);
       };
-      let slid = false, turned = false;
+      let slid = false, turned = false, tick = 0;
       play([
-        [0, 0.85, (k) => { if (state.scene === 'lock') { book3.swing = ease(k); padlock.rotation.y = -0.62 * book3.swing; } at(0, 0); const e = ease(k); p.key.position.copy(p0).lerp(_p, e); p.key.quaternion.copy(q0).slerp(_q, e); }],
+        [0, 0.85, (k) => { if (state.scene === 'lock') { book3.swing = ease(k); } at(0, 0); const e = ease(k); p.key.position.copy(p0).lerp(_p, e); p.key.quaternion.copy(q0).slerp(_q, e); }],
         [0.95, 0.85, (k) => { if (!slid) { slid = true; playKeySlide(); } const j = Math.sin(k * 21) * 0.012 * (1 - k); at(j, ease(k)); p.key.position.copy(_p); p.key.quaternion.copy(_q); }],
-        [2.0, 1.35, (k) => {
+        state.scene === 'lock' ? [2.0, 4.2, (k) => {   // anahtar saati kurar: her tıkta saniye ibresiyle birlikte ilerler, bir tur = bir dakika
+          if (!turned) { turned = true; playKeyTurn(); }
+          const e = k * k * (3 - 2 * k), n = Math.min(20, Math.floor(e * 20 + 1e-6)), v = k >= 1 ? 1 : Math.min(1, (n + ease(clamp01((e * 20 - n) * 2.2 - 1.2))) / 20);
+          if (n > tick) { tick = n; playClockTick(n % 2); }
+          book3.dial = ease(Math.min(1, k * 2.6));
+          at(-v * Math.PI * 2, 1); p.key.position.copy(_p); p.key.quaternion.copy(_q);
+          lockGear.rotation.z = -v * Math.PI * 2; setLockClock(0, v);
+        }] : [2.0, 1.35, (k) => {
           if (!turned) { turned = true; playKeyTurn(); }
           // Pas direnci: önce takılır, sonra döner
           const e = k < 0.35 ? 0.16 * ease(k / 0.35) - 0.05 * Math.sin(k / 0.35 * Math.PI) : 0.16 + 0.84 * ease((k - 0.35) / 0.65);
           at(e * Math.PI / 2, 1); p.key.position.copy(_p); p.key.quaternion.copy(_q);
-          if (state.scene === 'lock') lockGear.rotation.z = e * Math.PI / 2;
         }]
       ], () => p.done());
     }
@@ -3465,22 +3491,16 @@
       state.bookUnlocked = true;
       const p = puzzles.lock;
       padlock.attach(p.key);      // anahtar kilidin içinde kalır, onunla birlikte gider
-      // Önce saat uyanır: saniye ibresi bir tur atar, 19.39 → 19.40; kilit ancak o zaman açılır
-      let tick = 0, struck = false;
+      // Tur tamamlandı: 19.39 → 19.40, saat çalar ve kilit açılır
+      let struck = false;
       play([
-        [0, 1.0, (k) => { const e = ease(k); book3.dial = e; book3.swing = 1 - e; padlock.rotation.y = -0.62 * (1 - e); }],
-        [0.75, 3.0, (k) => {
-          const e = k * k * (1.6 - 0.6 * k), n = Math.floor(e * 20 + 1e-6), q = ease(clamp01((e * 20 - n) * 2.2 - 1.2));
-          setLockClock(0, k >= 1 ? 1 : (n + q) / 20);
-          if (n > tick) { tick = n; if (state.scene === 'lock') playClockTick(n % 2); }
-        }],
-        [3.85, 0.55, (k) => {
-          if (!struck) { struck = true; if (state.scene === 'lock') playClockStrike(); }
+        [0.15, 0.55, (k) => {
+          if (!struck) { struck = true; playClockStrike(); }
           const q = k < 0.7 ? 1.10 * ease(k / 0.7) : 1.10 - 0.10 * ease((k - 0.7) / 0.3);
           setLockClock(q, 1); minuteTex.offset.y = 0.5 * (1 - Math.min(1, q));
         }],
-        [4.4, 1.0, () => {}],
-        [5.0, 0.9, (k) => { book3.dial = 1 - ease(k); }]
+        [0.7, 1.3, () => {}],
+        [2.0, 0.9, (k) => { book3.dial = book3.swing = 1 - ease(k); }]
       ], () => openPadlock(p));
     }
     function openPadlock(p) {
@@ -3490,7 +3510,7 @@
         [0.75, 0.8, (k) => { shackle.rotation.y = -1.15 * ease(k); }],
         [1.65, 0, () => playChainSlide()],
         [1.7, 3.4, (k) => { book3.fade = ease(k); }],
-        [1.7, 1.9, (k) => { const e = k * k * (2.2 - 1.2 * k); padlock.position.set(LOCK_HOME.x + e * 0.5, LOCK_HOME.y - e * 4.8, LOCK_HOME.z + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.32 - e * 0.25); padlock.rotation.set(-0.18 * Math.sin(k * 3), 0.1 * k, -0.42 * e); }]
+        [1.7, 1.9, (k) => { const e = k * k * (2.2 - 1.2 * k); padlock.position.set(LOCK_HOME.x + e * 0.12, LOCK_HOME.y - e * 4.8, LOCK_HOME.z + Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 0.32 - e * 0.25); padlock.rotation.set(-0.18 * Math.sin(k * 3), 0, -0.10 * e); }]
       ];
       chains.forEach(ch => steps.push([chainStart + ch.delay, 3.3, (k) => {
         const e = k * k * (1.6 - 0.6 * k);
@@ -3552,7 +3572,6 @@
       }
     }
 
-    let bookOpening = false;
     let leftLidOpen = false, middleLidOpen = false, rightLidOpen = false;
     const raycaster = new THREE.Raycaster(); raycaster.layers.enableAll();
     const pointer = new THREE.Vector2();
@@ -3575,6 +3594,7 @@
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
       ensureAudio();
+      if (cutting || boxSeq) return;
       if (state.scene === 'lock' || state.scene === 'chest') {
         if (bagDrawer.classList.contains('open')) { closeBagDrawer(); return; }
         if (collectModal.style.display !== 'flex') stagePointerDown(e.clientX, e.clientY);
@@ -3590,24 +3610,23 @@
       if (id === 'left-key-box') {
         if (!state.hasBookKey && !leftLidOpen) {
           leftLidOpen = true;
-          floatingKey3D.visible = true;
           playMysteryDiscoverySound();
-          setTimeout(() => showCollectModal('Tunç Mühür Anahtarı', 'bronze'), 900);
+          boxSeq = { t: 0, acts: [[0.7, () => { floatingKey3D.visible = true; }], [2.1, () => showCollectModal('Tunç Mühür Anahtarı', 'bronze')]] };
         }
       } else if (id === 'middle-book-box') {
-        if (bookOpening) return;
-        bookOpening = true;
+        const again = middleBox.openT >= 1;
         middleLidOpen = true;
         playParchmentSound(0.7);
-        setTimeout(() => { bookOpening = false; openBookCoverScene(); }, 900);
+        boxSeq = { t: 0, acts: [[again ? 0.05 : LID_TIME + 0.15, () => openBookCoverScene()]] };
       } else if (id === 'right-chest-box' || id === 'mysterious-chest') {
         if (!rightLidOpen) {
           rightLidOpen = true;
-          chest3D.visible = true;
           state.chestRevealed = true;
           playMysteryDiscoverySound();
           setHud('');
-        } else if (!openChestScene.busy) openChestScene();
+          // Kapak açılır, sonra sandık yükselir; ancak yerine oturunca yeni bir dokunuşla yaklaşılır
+          boxSeq = { t: 0, acts: [[LID_TIME * 0.62, () => { chest3D.visible = true; chestRise.on = true; chestRise.from = chest3D.position.y; }], [LID_TIME * 0.62 + RISE_TIME + 0.25, () => {}]] };
+        } else openChestScene();
       }
     });
 
@@ -3694,14 +3713,23 @@
       box.group.position.y = box.baseY + hop * Math.abs(Math.sin(t * 13)) * 0.022;
       box.group.rotation.z = hop * Math.sin(t * 26) * 0.018;
     }
+    const LID_TIME = 1.5, RISE_TIME = 2.0;
     function openLid(box, open, dt) {
-      const p = box.lidPivot;
-      if (!open || p.rotation.x <= -1.88) return false;
-      if (!box.lit) { box.lit = true; box.group.traverse(o => { o.receiveShadow = false; }); }
-      p.rotation.x = Math.max(-1.9, p.rotation.x - (1.9 + p.rotation.x + 0.16) * dt * 4.2);
+      if (!open || box.openT >= 1) return false;
+      if (!box.lit) { box.lit = true; box.openT = 0; box.group.traverse(o => { o.receiveShadow = false; }); }
+      box.openT = Math.min(1, box.openT + dt / LID_TIME);
+      box.lidPivot.rotation.x = -1.9 * ease(box.openT);
       return true;
     }
-
+    // Aynı anda yalnızca bir kutu açılır. Adımlar: [saniye, iş]; sıradakiler bitmeden başka dokunuş işlenmez
+    let boxSeq = null;
+    const chestRise = { on: false, k: 0, from: 0 };
+    function runBoxSeq(dt) {
+      if (!boxSeq) return;
+      boxSeq.t += dt;
+      while (boxSeq && boxSeq.acts.length && boxSeq.t >= boxSeq.acts[0][0]) boxSeq.acts.shift()[1]();
+      if (boxSeq && !boxSeq.acts.length) boxSeq = null;
+    }
     function animateAll3D(time) {
       requestAnimationFrame(animateAll3D);
       const t = time * 0.001;
@@ -3861,11 +3889,12 @@
       [floatingKey3D, starMesh, puzzles.chest.key, puzzles.lock.key].forEach(o => setLayer(o, 3));
       [padlock, ...chains.map(c => c.im)].forEach(o => setLayer(o, 2));
       [scene3D, bookStage].forEach(sc => sc.traverse(q => { if (q.isPoints) q.layers.set(1); if (q.isLight) q.layers.enableAll(); }));
+      signs.time.plane.layers.set(3);
       chest3D.traverse(o => { o.receiveShadow = false; }); puzzles.chest.key.traverse(o => { o.castShadow = false; });
     }
     sortLayers();
     const liveNow = new Map();
-    function setLive(o, on) { if (liveNow.get(o) === on) return; liveNow.set(o, on); setLayer(o, on ? 3 : 2); if (o === padlock) setLayer(puzzles.lock.key, 3); stage.dirty = true; }
+    function setLive(o, on) { if (liveNow.get(o) === on) return; liveNow.set(o, on); setLayer(o, on ? 3 : 2); if (o === padlock) setLayer(puzzles.lock.key, 3); if (o === leftGroup) signs.time.plane.layers.set(3); stage.dirty = true; }
 
     const lockSpot = new THREE.Vector3();
     function renderBookStage(t, dt, animating) {
@@ -3888,7 +3917,7 @@
       let crop = null;
       if (book3.zoom > 0) { const s = 1 - (1 - bookFit.zoom) * book3.zoom, c = spot(lockSpot.set(0, 0, BK.t), bookCam); crop = cropAt(0.5 + (c[0] - 0.5) * book3.zoom, 0.5 + (c[1] - 0.5) * book3.zoom, s); }
       else if (book3.swing > 0 || book3.dial > 0) {
-        const near = Math.max(book3.swing, book3.dial), a = bookFit.lock + (bookFit.dial - bookFit.lock) * book3.dial, s = 1 - (1 - a) * near, c = spot(lockSpot.copy(LOCK_HOME).setY(LOCK_HOME.y - 0.12), bookCam);
+        const near = Math.max(book3.swing, book3.dial), a = bookFit.lock + (bookFit.dial - bookFit.lock) * book3.dial, s = 1 - (1 - a) * near, c = spot(lockSpot.copy(LOCK_HOME).setY(LOCK_HOME.y + 0.10), bookCam);
         crop = cropAt(0.5 + (c[0] - 0.5) * near, 0.5 + (c[1] - 0.5) * near, s);
       }
       const P = stage.plates;
@@ -3908,8 +3937,9 @@
 
       const next = !state.hasBookKey ? leftBox : !state.hasChestKey ? middleBox : rightBox;
       const idle = state.scene === 'tree' && !state.chestOpened;
-      [leftBox, middleBox, rightBox].forEach(b => hintBox(b, idle && b === next, t));
+      [leftBox, middleBox, rightBox].forEach(b => hintBox(b, idle && b === next && !b.openT, t));
 
+      runBoxSeq(dt);
       const lids = [[leftBox, leftLidOpen], [middleBox, middleLidOpen], [rightBox, rightLidOpen]].map(([b, o]) => openLid(b, o, dt));
       let moved = false;
       if (floatingKey3D.visible && !state.hasBookKey) {
@@ -3917,7 +3947,7 @@
         floatingKey3D.rotation.y += dt * 1.9;
         floatingKey3D.userData.updateCobwebs(t, 0.128);
       }
-      if (chest3D.visible && chest3D.position.y < CHEST_TOP) { chest3D.position.y = Math.min(CHEST_TOP, chest3D.position.y + dt * 0.42); moved = true; }
+      if (chestRise.on && chestRise.k < 1) { chestRise.k = Math.min(1, chestRise.k + dt / RISE_TIME); chest3D.position.y = chestRise.from + (CHEST_TOP - chestRise.from) * ease(chestRise.k); moved = true; }
 
       // Sandığa yaklaşma ve sandığın ışığı
       if (focus.shake > 0.01) { focus.shake *= Math.exp(-dt * 5); chest3D.rotation.z = Math.sin(t * 36) * 0.022 * focus.shake; moved = true; } else chest3D.rotation.z = 0;
@@ -3932,7 +3962,7 @@
       if (docFrames <= 0) return;
       sizeStage(); updateCamera(t);
       const home = !focus.k, intro = introK < 1;
-      setLive(leftGroup, home && (intro || animating || signTicking || (newYearK > 0 && newYearK < 1)));
+      setLive(leftGroup, home && (intro || animating || (newYearK > 0 && newYearK < 1)));
       [leftBox, middleBox, rightBox].forEach((b, i) => setLive(b.group, lids[i] || (home && (intro || (idle && b === next)))));
       setLive(chest3D, moved || (animating && !home));
       let crop = null;
@@ -3963,7 +3993,8 @@
 
     function showCollectModal(title, type) {
       state.pendingCollectType = type;
-      setModalKeyType(type); setCollectFace(type);
+      setModalKeyType(type); setCollectFace(type); closeBagDrawer();
+      collectModal.className = 'framed ' + type;
       $('collect-title').textContent = title;
       collectModal.style.display = 'flex';
     }
@@ -4168,6 +4199,8 @@
         snowCanvas.classList.remove('indoors');
         renderer.shadowMap.needsUpdate = true;
       };
+      // Süren bir açılma ya da toplanmamış bir eşya varken çıkılmaz: eşya kaybolmaz
+      if (timelines.length || collectModal.style.display === 'flex') return;
       cutTo(leave);
     }
     function openBookCoverScene() {
@@ -4436,6 +4469,74 @@
       });
       seed = keep; return cv;
     }
+    // Toplama ekranının çerçevesi. bronze: menderes işlemeli, yeşermiş tunç; chest: altın ve kızıl kadife; scroll: yanık kenarlı parşömen
+    function carveFrame(kind) {
+      const w = 520, h = 620, N = w * h, cx = w / 2, keep = seed; seed = kind === 'bronze' ? 3300 : kind === 'chest' ? 1520 : 907;
+      const box = (c, g, r) => { const x = 26 + g, y = 46 + g, X = w - 26 - g, Y = h - 34 - g; c.beginPath(); c.moveTo(x + r, y); c.arcTo(X, y, X, Y, r); c.arcTo(X, Y, x, Y, r); c.arcTo(x, Y, x, y, r); c.arcTo(x, y, X, y, r); c.closePath(); };
+      const Z = new Float32Array(N), A = new Float32Array(N); let cv;
+      if (kind === 'scroll') {
+        const ink = carveMask(w, h, 1, (c) => {
+          c.lineWidth = 3; box(c, 34, 6); c.stroke(); c.lineWidth = 1.6; box(c, 41, 4); c.stroke(); c.lineWidth = 4;
+          [[76, 96, 1, 1], [w - 76, 96, -1, 1], [76, h - 84, 1, -1], [w - 76, h - 84, -1, -1]].forEach(([x, y, a, b]) => { c.save(); c.translate(x, y); c.scale(a, b); vine(c, 0, 0, 92, 0.16); vine(c, 0, 0, 92, Math.PI / 2 - 0.16, -1); c.restore(); });
+        });
+        const burn = new Float32Array(N);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x, n = noise2(x * 0.04, y * 0.04), f = noise2(x * 0.25, y * 0.25 + 4), d = Math.min(x - 22, w - 22 - x, y - 26, h - 30 - y) + (noise2(x * 0.03 + 9, y * 0.03) - 0.5) * 30 + (f - 0.5) * 9;
+          A[i] = clamp01(d + 0.5); burn[i] = 1 - smooth(1, 30, d); Z[i] = n * 9 + f * 1.8 - burn[i] * 6 + 3 * Math.sin(y * 0.035);
+        }
+        cv = lightRelief(w, h, Z, A, (x, y, i, up) => {
+          const n = noise2(x * 0.02 + 7, y * 0.02), f = noise2(x * 0.5, y * 0.5), s = (0.36 + up * 0.98) * (0.80 + n * 0.32 + (f - 0.5) * 0.12);
+          return mix3(mix3([226 * s, 188 * s, 126 * s], [58 * s, 27 * s, 9 * s], burn[i] * 0.92), [52, 24, 10], ink[i] * (0.62 + noise2(x * 0.08, y * 0.08) * 0.4));
+        });
+      } else {
+        const royal = kind === 'chest', pal = royal ? GOLD : [[44, 18, 7], [170, 98, 42], [255, 212, 140]], T = 44;
+        const corners = [[56, 76], [w - 56, 76], [56, h - 64], [w - 56, h - 64]], medal = [cx, 62, 46];
+        const dots = (c, r, mr) => { corners.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }); c.beginPath(); c.arc(medal[0], medal[1], mr, 0, 7); c.fill(); };
+        const body = carveMask(w, h, 1, (c) => { box(c, 0, 20); c.fill(); dots(c, 40, 48); });
+        const metal = carveMask(w, h, 2, (c) => { box(c, 0, 20); c.fill(); c.fillStyle = '#000'; box(c, T, 8); c.fill(); c.fillStyle = '#fff'; c.lineWidth = 3.5; box(c, T + 9, 5); c.stroke(); dots(c, 40, 48); });
+        const cut = carveMask(w, h, 1, (c) => {
+          c.lineWidth = 2.6; box(c, 6, 15); c.stroke(); box(c, T - 6, 10); c.stroke();
+          const run = (x, y, ang, len) => {   // çerçeve boyunca işleme
+            c.save(); c.translate(x, y); c.rotate(ang); c.lineWidth = 3.2; const n = Math.round(len / 27), u = len / n;
+            for (let k = 0; k < n; k++) {
+              const q = k * u; c.beginPath();
+              if (royal) { c.arc(q + u / 2, 0, 7.5, Math.PI * (k % 2), Math.PI * (k % 2 + 1.35)); c.stroke(); c.beginPath(); c.arc(q + u, 0, 2.4, 0, 7); c.fill(); }
+              else { c.moveTo(q, 9); c.lineTo(q, -9); c.lineTo(q + u * 0.74, -9); c.lineTo(q + u * 0.74, 3); c.lineTo(q + u * 0.36, 3); c.lineTo(q + u * 0.36, -2.5); c.moveTo(q, 9); c.lineTo(q + u, 9); c.stroke(); }
+            }
+            c.restore();
+          };
+          const a = 100, y0 = 46 + T / 2, y1 = h - 34 - T / 2, xl = 26 + T / 2, xr = w - xl;
+          run(a, y0, 0, cx - 54 - a); run(cx + 54, y0, 0, cx - 54 - a); run(a, y1, 0, w - a * 2); run(xl, 120, Math.PI / 2, h - 228); run(xr, 120, Math.PI / 2, h - 228);
+          corners.forEach(([x, y]) => { c.lineWidth = 3; c.beginPath(); c.arc(x, y, 31, 0, 7); c.stroke(); }); c.beginPath(); c.arc(medal[0], medal[1], 39, 0, 7); c.stroke();
+        });
+        const star = (c, x, y, r, n) => { c.beginPath(); for (let k = 0; k < n * 2; k++) { const t = k * Math.PI / n - Math.PI / 2, q = k % 2 ? r * 0.42 : r; c.lineTo(x + Math.cos(t) * q, y + Math.sin(t) * q); } c.fill(); };
+        const up2 = carveMask(w, h, 1, (c) => { if (!royal) corners.forEach(([x, y]) => star(c, x, y, 22, 6)); if (!royal) star(c, medal[0], medal[1], 32, 8); });
+        const gems = royal ? [...corners.map(([x, y]) => [x, y, 19]), [medal[0], medal[1], 27]] : [];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x; if (body[i] < 0.01) continue; let dome = 0;
+          for (const [a, b] of corners) { const q = Math.hypot(x - a, y - b) / 40; if (q < 1) dome = 12 * Math.sqrt(1 - q * q); }
+          { const q = Math.hypot(x - medal[0], y - medal[1]) / 48; if (q < 1) dome = 14 * Math.sqrt(1 - q * q); }
+          const rough = noise2(x * 0.05 + 3, y * 0.05) * (royal ? 2.5 : 6) + noise2(x * 0.2, y * 0.2 + 2) * (royal ? 0.9 : 2.2);
+          Z[i] = body[i] * 8 + metal[i] * 13 + dome + up2[i] * 7 - cut[i] * 6 * metal[i] + rough; A[i] = smooth(0.3, 0.7, body[i]);
+        }
+        cv = lightRelief(w, h, Z, A, (x, y, i, up) => {
+          const m = smooth(0.34, 0.62, metal[i]), n = noise2(x * 0.03 + 20, y * 0.03), f = noise2(x * 0.35 + 2, y * 0.35);
+          const ix = Math.min(x - 26 - T, w - 26 - T - x), iy = Math.min(y - 46 - T, h - 34 - T - y), sh = 0.30 + 0.70 * smooth(0, 58, Math.min(ix, iy)), light = Math.exp(-(Math.pow((x - cx) / 170, 2) + Math.pow((y - h * 0.40) / 170, 2)));
+          let p;
+          if (royal) { const u = (x - cx) / 30, v = (y - h / 2) / 30, q = Math.abs(Math.sin((u + v) * Math.PI / 2) * Math.sin((u - v) * Math.PI / 2)), s = (0.24 + light * 0.62) * (0.72 + 0.34 * smooth(0.02, 0.25, q)) * (0.9 + f * 0.2) * sh; p = [148 * s + 5, 14 * s + 2, 28 * s + 3]; }
+          else { const s = (0.10 + up * 0.55) * (0.72 + n * 0.5 + (f - 0.5) * 0.2) * sh * (0.55 + light * 0.95); p = [142 * s + 5, 118 * s + 3, 94 * s + 2]; }
+          if (m > 0) {
+            const age = clamp01((noise2(x * 0.04 + 12, y * 0.04) - 0.5) * 2.2) * (royal ? 0.3 : 0.45);
+            let g = metalAt(clamp01(up * 1.02 + 0.03 + (f - 0.5) * (royal ? 0.05 : 0.16) + 0.05 * Math.sin((x + y) * 0.02)), ...pal).map(k => k * (1 - age) * (1 - cut[i] * 0.55));
+            if (!royal) { const gr = clamp01((noise2(x * 0.045 + 61, y * 0.045) - 0.50) * 3.0) * 0.66 + cut[i] * 0.30, gs = 0.30 + up * 0.85; g = mix3(g, [62 * gs, 132 * gs, 112 * gs], clamp01(gr)); }
+            p = mix3(p, g, m);
+          }
+          for (const [a, b, r] of gems) { const X = (x - a) / r, Y = (y - b) / r, d = X * X + Y * Y; if (d < 1.12) { const hi = Math.exp(-((X + 0.34) ** 2 + (Y + 0.42) ** 2) * 14), lo = Math.exp(-((X - 0.25) ** 2 + (Y - 0.45) ** 2) * 4); p = mix3(p, d > 0.86 ? [70, 32, 6] : [84 + 150 * lo + 180 * hi, 4 + 26 * lo + 210 * hi, 18 + 34 * lo + 200 * hi], clamp01((1.12 - d) * 9)); } }
+          return p;
+        });
+      }
+      seed = keep; return cv;
+    }
     const collectFaces = {};
     function setCollectFace(type) {
       const face = collectFaces[type];
@@ -4539,11 +4640,14 @@
     }
     // Yüzyıllarca kapalı kalmış bir sayfada toz: ortada ince bir film, yer yer öbek, kenarlarda ve cilt dibinde birikinti
     function dustAt(u, v, idx) {
-      const o = idx * 53 + 11, x = u * 150, y = v * 150 * H / W;
+      const o = idx * 53 + 11, x = u * W * 0.38, y = v * H * 0.38;
       const n = noise2(x * 0.03 + o, y * 0.03) * 0.66 + noise2(x * 0.10 + o, y * 0.10) * 0.34, f = noise2(x * 0.5, y * 0.5 + o);
       const px = Math.min(W, 520), edge = (d, r) => Math.pow(clamp01(1 - d / r), 1.7);
       const e = Math.max(edge(u * W, px * 0.24), edge((1 - u) * W, px * 0.13) * 0.7, edge(v * H, px * 0.13) * 0.6, edge((1 - v) * H, px * 0.26) * 0.95);
-      return clamp01(0.07 + smooth(0.50, 0.78, n) * 0.40 + e * (0.40 + n * 0.55) + (f - 0.5) * 0.14);
+      // Yazının durduğu orta bölgede kalın birikintiler: silinmeden okunmaz
+      const mid = Math.exp(-(Math.pow((u - 0.5) / 0.42, 4) + Math.pow((v - 0.5) / 0.36, 4)));
+      const pile = smooth(0.43, 0.57, n + 0.08 * mid);
+      return clamp01(0.20 + pile * (0.60 + 0.17 * mid) + e * (0.34 + n * 0.45) + (f - 0.5) * 0.12);
     }
     function makeDust(idx) {
       const keep = seed; seed = 900 + idx * 131;
@@ -4964,16 +5068,17 @@
     /* =========================================================
        12. TABELADAKİ SAAT, GECE YARISI, KONFETİ
        ========================================================= */
-    // Deneme için: adresin sonuna ?test=geceyarisi eklenince saat 31 Aralık 23:59:45'ten başlar
-    const clockShift = new URLSearchParams(location.search).get('test') === 'geceyarisi' ? new Date(2026, 11, 31, 23, 59, 45).getTime() - Date.now() : 0;
+    // Deneme için: adresin sonuna ?test=geceyarisi eklenince saat 31 Aralık 23:59:45'ten (Türkiye) başlar
+    const clockShift = new URLSearchParams(location.search).get('test') === 'geceyarisi' ? Date.UTC(2026, 11, 31, 20, 59, 45) - Date.now() : 0;
     const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
     const two = (n) => String(n).padStart(2, '0');
-    let signTicking = false, newYearK = 0, celebrated = false, signYear = 0, signText = '';
+    let signTime = '', newYearK = 0, celebrated = false, signYear = 0, signText = '';
     function tickClock() {
-      const d = new Date(Date.now() + clockShift), y = d.getFullYear(), last = d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 23 && d.getMinutes() === 59;
-      const time = `${two(d.getHours())}:${two(d.getMinutes())}${last ? ':' + two(d.getSeconds()) : ''}`, date = `${d.getDate()} ${MONTHS[d.getMonth()]} ${y}`;
-      if (time + date !== signText) { signText = time + date; signs.clock.paint(time, date); stage.dirty = true; }
-      signTicking = last;
+      // Türkiye saati (UTC+3, yıl boyu sabit): telefonun saat dilimi ne olursa olsun aynı
+      const d = new Date(Date.now() + clockShift + 3 * 3600e3), y = d.getUTCFullYear();
+      const time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`, date = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${y}`;
+      if (date !== signText) { signText = date; signs.clock.paint(date); stage.dirty = true; }
+      if (time !== signTime) { signTime = time; signs.time.paint(time); }
       if (y !== signYear) {
         const live = signYear !== 0; signYear = y;
         if (live) flipYear(y); else signs.year.paint(String(y));
@@ -5069,7 +5174,7 @@
         Promise.all([document.fonts.load('40px Metamorphous', 'ZamanğışOku 0123'), document.fonts.load('40px Almendra', 'ğış')]).catch(() => {}),
         new Promise(r => setTimeout(r, 3000))
       ]);
-      paintCover(); signText = ''; tickClock(); signs.year.paint(String(signYear)); await breathe();
+      paintCover(); signText = signTime = ''; tickClock(); signs.year.paint(String(signYear)); await breathe();
       sizeDust();
       for (let i = 0; i < TOTAL_PAGES; i++) { dust.push(makeDust(i)); await breathe(); }
       paintPaper(); await breathe();
@@ -5077,6 +5182,7 @@
       collectFaces.bronze = carveStone('Topla', 4211, true); await breathe();
       collectFaces.chest = carveRoyal('Topla'); await breathe();
       collectFaces.scroll = carveScroll('Topla'); await breathe();
+      for (const k of ['bronze', 'chest', 'scroll']) { await cssPicture('--frame-' + k, carveFrame(k)); await breathe(); }
       await Promise.all([cssPicture('--btn-film', carveFilm('Videoyu Bitir', '(Test)')), cssPicture('--btn-gift', carveGift('Hediyelere Dön'))]); await breathe();
       camera.layers.mask = bookCam.layers.mask = ALL;
       updateCamera(0);
