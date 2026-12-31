@@ -59,7 +59,7 @@
     body.ready #brightness-veil { animation-play-state: running; }
 
     @keyframes slowWake {
-      0% { opacity: 0.90; }
+      0% { opacity: 0.78; }
       100% { opacity: 0; visibility: hidden; }
     }
 
@@ -576,8 +576,18 @@
     #theater.waiting #film-wait { display: block; }
     #film-again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
     #film-close { top: calc(18px + env(safe-area-inset-top)); right: 18px; width: 42px; height: 42px; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
-    #theater.paused #film-again, #theater.paused #film-close { opacity: 1; }
-    #theater.paused #film-close { pointer-events: auto; }
+    #film-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 34px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: linear-gradient(transparent, rgba(8, 4, 2, 0.82)); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; font-family: 'Metamorphous', serif; font-size: 13px; color: #f0d59a; font-variant-numeric: tabular-nums; }
+    #film-bar button { flex: none; width: 44px; height: 44px; padding: 10px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #film-bar svg { display: block; width: 24px; height: 24px; fill: #e9bf62; filter: drop-shadow(0 1px 2px #000); }
+    #film-bar span { flex: none; min-width: 38px; text-align: center; text-shadow: 0 1px 3px #000; }
+    #film-line { position: relative; flex: 1; margin: 0 10px 0 12px; min-width: 0; height: 44px; cursor: pointer; touch-action: none; }
+    #film-line i { position: absolute; left: 0; right: 0; top: 50%; height: 5px; margin-top: -2.5px; border-radius: 3px; background: rgba(240, 213, 154, 0.32); box-shadow: 0 0 0 1px rgba(20, 8, 2, 0.55); overflow: hidden; }
+    #film-line b { position: absolute; inset: 0; background: linear-gradient(#ffe6a4, #c98f2e); transform-origin: 0 50%; transform: scaleX(0); }
+    #film-line u { position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8d7c, #b3131c 45%, #5c060b); box-shadow: 0 0 0 2.5px #d9a441, 0 2px 5px rgba(0, 0, 0, 0.7); }
+    #theater .film-pause, #theater.paused .film-go { display: block; } #theater .film-go, #theater.paused .film-pause { display: none; }
+    #theater.paused:not(.seeking) #film-again { opacity: 1; }
+    #theater.ui #film-close, #theater.ui #film-bar { opacity: 1; pointer-events: auto; }
+    @media (hover: hover) { #theater:not(.ui) { cursor: none; } }
     .gift-btn { width: 250px; height: 106px; margin-top: 12px; background-image: var(--btn-gift, none); }
     #read-btn canvas, #collect-btn canvas { width: 100%; height: 100%; display: block; transition: transform 0.14s ease, filter 0.14s ease; pointer-events: none; }
     #read-btn:active canvas, #collect-btn:active canvas { transform: translateY(2px) scale(0.975); filter: brightness(0.86); }
@@ -862,9 +872,9 @@
     #torn-end { white-space: nowrap; }
     #manuscript-overlay.parchment .manuscript-scroll { height: min(88vh, 680px); }
 
-    /* Açılış beklemesi: dönen küçük yıldız */
-    #boot { position: fixed; inset: 0; z-index: 990; background: #04060c; display: flex; align-items: center; justify-content: center; transition: opacity 0.8s ease; pointer-events: none; }
-    #boot svg { width: 46px; height: 46px; animation: bootStar 1.8s ease-in-out infinite; will-change: transform, opacity; }
+    /* Açılış beklemesi: parlayan küçük yıldız */
+    #boot { position: fixed; inset: 0; z-index: 990; background: #04060c; display: flex; align-items: center; justify-content: center; transition: opacity 0.6s ease; pointer-events: none; }
+    #boot svg { width: 46px; height: 46px; animation: bootStar 1.4s ease-in-out infinite; will-change: transform, opacity; }
     body.ready #boot { opacity: 0; }
     @keyframes bootStar { 0%, 100% { transform: scale(0.72); opacity: 0.35; } 50% { transform: scale(1); opacity: 1; } }
 
@@ -908,6 +918,13 @@
     <svg id="film-wait" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 L28 20 L46 24 L28 28 L24 46 L20 28 L2 24 L20 20 Z" fill="#f3c766"/></svg>
     <div id="film-again" class="pic-btn film-btn"></div>
     <button id="film-close" class="ms-close-btn" aria-label="Kapat">✕</button>
+    <div id="film-bar">
+      <button id="film-toggle" aria-label="Oynat veya durdur"><svg viewBox="0 0 24 24"><path class="film-go" d="M6 3.5 L20 12 L6 20.5 Z"/><path class="film-pause" d="M5 4 H10 V20 H5 Z M14 4 H19 V20 H14 Z"/></svg></button>
+      <button id="film-start" aria-label="Başa al"><svg viewBox="0 0 24 24"><path d="M4 4 H7 V20 H4 Z M20 4 V20 L8.5 12 Z"/></svg></button>
+      <span id="film-now">0:00</span>
+      <div id="film-line"><i><b></b></i><u></u></div>
+      <span id="film-all">2:33</span>
+    </div>
   </div>
   <canvas id="confetti-canvas"></canvas>
 
@@ -1105,8 +1122,7 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script>
+  <script type="text/plain" id="main-code">
     const state = {
       scene: 'tree',
       hasBookKey: false,
@@ -1770,6 +1786,34 @@
     const scene3D = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 140);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    /* Işık programlarını ekran kartı yan yana derler. Üç aşama: hepsi birden sipariş edilir (gather), kart bitirene dek
+       sayfa akmaya devam eder (shadersReady), sonra gerçek çizim hazır programları alır. Desteklenmiyorsa eski yol işler. */
+    class Prog { constructor() { this.sh = []; this.at = []; this.real = null; } }
+    function sideBySide(r) {
+      r.debug.checkShaderErrors = false;
+      const gl = r.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'); if (!ext) return;
+      const o = {}, pool = new Map(), real = (p) => p instanceof Prog ? p.real : p; let gathering = false;
+      ['createShader', 'shaderSource', 'compileShader', 'deleteShader', 'createProgram', 'attachShader', 'bindAttribLocation', 'linkProgram', 'getProgramParameter', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation', 'useProgram', 'deleteProgram'].forEach(n => { o[n] = gl[n].bind(gl); });
+      gl.createShader = (type) => ({ type, src: '' }); gl.shaderSource = (h, src) => { h.src = src; }; gl.compileShader = gl.deleteShader = () => { };
+      gl.createProgram = () => new Prog(); gl.attachShader = (p, h) => { p.sh.push(h); }; gl.bindAttribLocation = (p, i, n) => { p.at.push([i, n]); };
+      gl.linkProgram = (p) => {
+        p.key = p.sh.map(h => h.src).join('\0') + p.at; const have = pool.get(p.key);
+        if (have && have.length) { p.real = have.pop(); return; }
+        const q = p.real = o.createProgram(), hs = p.sh.map(h => { const x = o.createShader(h.type); o.shaderSource(x, h.src); o.compileShader(x); o.attachShader(q, x); return x; });
+        p.at.forEach(a => o.bindAttribLocation(q, a[0], a[1])); o.linkProgram(q); hs.forEach(x => o.deleteShader(x));
+      };
+      gl.deleteProgram = (p) => { if (gathering && p instanceof Prog) { if (!pool.has(p.key)) pool.set(p.key, []); pool.get(p.key).push(p.real); } else o.deleteProgram(real(p)); };
+      gl.getProgramParameter = (p, k) => gathering && (k === 35718 || k === 35721) ? 0 : o.getProgramParameter(real(p), k);
+      gl.useProgram = (p) => o.useProgram(real(p));
+      ['getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation'].forEach(n => { gl[n] = (p, x) => o[n](real(p), x); });
+      r.gather = (scene, cam) => {
+        const mats = new Set(); scene.traverse(q => { if (q.material) [].concat(q.material).forEach(m => mats.add(m)); });
+        gathering = true; try { r.compile(scene, cam); mats.forEach(m => m.dispose()); } finally { gathering = false; }
+      };
+      r.waiting = () => { for (const l of pool.values()) for (const q of l) if (!o.getProgramParameter(q, ext.COMPLETION_STATUS_KHR)) return true; return false; };
+    }
+    async function shadersReady(list) { const t0 = performance.now(); while (list.some(r => r.waiting && r.waiting()) && performance.now() - t0 < 9000) await new Promise(q => setTimeout(q, 12)); }
+    sideBySide(renderer);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W, H);
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -3652,7 +3696,7 @@
 
     function setupMini3DKeyViewer(canvasId, keyType, interactive = true) {
       const canvasEl = document.getElementById(canvasId);
-      const r = new THREE.WebGLRenderer({ canvas: canvasEl, alpha: true, antialias: true });
+      const r = new THREE.WebGLRenderer({ canvas: canvasEl, alpha: true, antialias: true }); sideBySide(r);
       r.setSize(canvasEl.width, canvasEl.height, false);
 
       const s = new THREE.Scene();
@@ -4391,6 +4435,7 @@
       }));
     }
     const mix3 = (a, b, k) => k <= 0 ? a : [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    async function cssBlob(name, b) { const im = new Image(); im.src = URL.createObjectURL(b); try { await im.decode(); } catch (e) { } keepImages.push(im); document.documentElement.style.setProperty(name, `url(${im.src})`); }
     const cssPicture = (name, cv) => new Promise(done => cv.toBlob(b => {
       const url = URL.createObjectURL(b), im = new Image(), ok = () => { document.documentElement.style.setProperty(name, `url(${url})`); done(); };
       im.onload = () => im.decode ? im.decode().then(ok, ok) : ok(); im.onerror = done; im.src = url;
@@ -4678,8 +4723,10 @@
       if (face) collectBtn.replaceChildren(face); else collectBtn.textContent = 'Topla';
     }
 
-    readBtn.addEventListener('click', () => {
-      if (timelines.length) return;
+    let preparing = null;   // sayfalar ve mektup arkada hazırlanırken dolu
+    readBtn.addEventListener('click', async () => {
+      if (timelines.length || readBtn.busy) return;
+      if (preparing) { readBtn.busy = true; await preparing; readBtn.busy = false; if (timelines.length || state.scene !== 'lock') return; }
       readBtn.classList.remove('visible');
       treeBtn.classList.remove('visible');
       playWindSound(2.4);
@@ -4762,11 +4809,11 @@
       return { out, rows: row + 1 };
     }
     let letterRun = 0;
-    async function writeLetter() {
-      const run = ++letterRun, w = Math.round(Math.min(W - 66, 660)), titleH = Math.min(23, Math.max(17, W * 0.047)) * 1.3 + 20;
-      const hs = LETTER.map(() => Math.max(160, Math.round(H - 40 - 92 - 32 - 18 - titleH))), LH = 1.17, m = document.createElement('canvas').getContext('2d');
+    function inkLetter(LETTER, NOTE, W, H, K) {   // yan işlemcide de çalışır
+      const w = Math.round(Math.min(W - 66, 660)), titleH = Math.min(23, Math.max(17, W * 0.047)) * 1.3 + 20;
+      const hs = LETTER.map(() => Math.max(160, Math.round(H - 40 - 92 - 32 - 18 - titleH))), LH = 1.17, m = makeCanvas(8, 8, () => { }).getContext('2d');
       let size = 31; for (; size > 9; size -= 0.25) if (LETTER.every((p, i) => layLetter(m, p, size, w).rows * size * LH + size * 0.3 <= hs[i])) break;
-      const K = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), keep = seed, root = document.documentElement.style, sheets = []; seed = 1905;
+      const keep = seed, sheets = []; seed = 1905;
       const grain = makeCanvas(Math.round(150 * K), Math.round(150 * K), (c) => { c.scale(K, K); for (let k = 0; k < 660; k++) { c.fillStyle = `rgba(0,0,0,${rr(0.06, 0.30)})`; c.beginPath(); c.arc(rnd() * 150, rnd() * 150, rr(0.2, 0.75), 0, 7); c.fill(); } });
       const inkSheet = (L, size, height, i) => {
         const pad = 8, jit = []; let dip = rr(0, 8);
@@ -4798,9 +4845,23 @@
       for (; ns > 14; ns -= 0.5) { N = fitN(ns); if (N.rows * ns * LH + ns * 0.4 <= hs[0]) break; }
       const nh = Math.round(N.rows * ns * LH + ns * 0.4), noteSheet = inkSheet(N, ns, nh, 1);
       seed = keep;
-      for (let i = 0; i < sheets.length; i++) { await cssPicture('--ink-' + i, sheets[i]); if (run !== letterRun) return; root.setProperty(`--ink-h${i}`, hs[i] + 'px'); }
-      await cssPicture('--ink-note', noteSheet); if (run !== letterRun) return; root.setProperty('--ink-hn', nh + 'px');
-      root.setProperty('--ink-w', (w + 16) + 'px'); root.setProperty('--ink-top', Math.round(titleH + 6) + 'px');
+      return { list: [...sheets, noteSheet], hs, nh, w, titleH };
+    }
+    // Mektup ayrı bir işlemcide yazılır; ekran bu sırada hiç durmaz. Olmazsa burada yazılır
+    async function writeLetter() {
+      const run = ++letterRun, a = [LETTER, NOTE, W, H, Math.min(3, Math.max(2, window.devicePixelRatio || 1))], root = document.documentElement.style; let L;
+      const help = startHelpers(1);
+      try {
+        if (!help) throw 0;
+        const fonts = [...document.styleSheets].flatMap(q => { try { return [...q.cssRules]; } catch (e) { return []; } }).filter(q => q.type === 5 && /Caveat/.test(q.style.getPropertyValue('font-family'))).map(q => [q.style.getPropertyValue('src'), q.style.getPropertyValue('unicode-range')]);
+        L = await help.ask({ job: 'letter', a, fonts });
+      } catch (e) { await breathe(); if (run === letterRun) L = inkLetter(...a); }
+      if (help) help.end();
+      if (run !== letterRun) return;
+      const names = [...L.hs.map((_, i) => '--ink-' + i), '--ink-note'];
+      for (let i = 0; i < names.length; i++) { await (L.list[i] instanceof Blob ? cssBlob(names[i], L.list[i]) : cssPicture(names[i], L.list[i])); if (run !== letterRun) return; }
+      L.hs.forEach((h, i) => root.setProperty(`--ink-h${i}`, h + 'px')); root.setProperty('--ink-hn', L.nh + 'px');
+      root.setProperty('--ink-w', (L.w + 16) + 'px'); root.setProperty('--ink-top', Math.round(L.titleH + 6) + 'px');
     }
 
     const TOTAL_PAGES = 6;
@@ -5249,14 +5310,16 @@
     /* Film açılıştan sonra arkadan bütünüyle iner; oynarken internet beklemez, takılmaz.
        Dikey ekrana hatira-dikey.mp4, yatay ekrana hatira-yatay.mp4 gelir. */
     const film = $('film'), theaterEl = $('theater');
-    const filmURL = () => (window.innerWidth < window.innerHeight ? 'hatira-dikey.mp4' : 'hatira-yatay.mp4') + '?v=1';
-    let filmSrc = '', filmLoad = null, filmFails = 0;
+    const FILMS = ['hatira-dikey.mp4?v=2', 'hatira-yatay.mp4?v=2'];
+    const filmURL = () => FILMS[window.innerWidth < window.innerHeight ? 0 : 1];
+    let filmSrc = '', filmLoad = null, filmFails = 0, filmAt = 0, hideUI = 0, starT = 0;
+    const setFilm = (url, src, at) => { filmSrc = url; filmAt = at || 0; film.preload = 'auto'; film.src = src || url; film.load(); };
     async function fetchFilm() {
       const url = filmURL(); filmLoad = window.AbortController ? new AbortController() : null;
       try {
         const res = await fetch(url, filmLoad ? { signal: filmLoad.signal } : {}); if (!res.ok) throw 0;
         const data = await res.blob(); if (filmSrc) return;
-        filmSrc = url; film.preload = 'auto'; film.src = URL.createObjectURL(new Blob([data], { type: 'video/mp4' })); film.load();
+        setFilm(url, URL.createObjectURL(new Blob([data], { type: 'video/mp4' })));
       } catch (e) { }   // inemezse dokunulunca doğrudan adresinden oynar
       filmLoad = null;
     }
@@ -5264,46 +5327,89 @@
       const k = (window.innerWidth / window.innerHeight) / ((film.videoWidth || 9) / (film.videoHeight || 16));
       film.style.objectFit = k > 1 && k < 1.1 ? 'cover' : 'contain';
     }
+    // Düğmeler ve süre çubuğu: dokununca ya da fare kıpırdayınca gelir, film oynarken 3 saniye sonra çekilir
+    const filmLine = $('film-line'), lineFill = filmLine.querySelector('b'), lineKnob = filmLine.querySelector('u');
+    const clockText = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+    const filmLong = () => isFinite(film.duration) && film.duration > 0 ? film.duration : 152.7;
+    let scrub = null, lineW = 0;
+    function showBar(t) {
+      const k = clamp01(t / filmLong());
+      lineFill.style.transform = `scaleX(${k})`; lineKnob.style.transform = `translateX(${k * lineW}px)`;
+      const a = clockText(t); if ($('film-now').textContent !== a) $('film-now').textContent = a;
+    }
+    function showUI() {
+      if (!theaterEl.classList.contains('ui')) { theaterEl.classList.add('ui'); lineW = filmLine.clientWidth; showBar(film.currentTime); }
+      clearTimeout(hideUI); hideUI = setTimeout(() => { if (!film.paused && !scrub) theaterEl.classList.remove('ui'); }, 3000);
+    }
     function playFilm() {
       theaterEl.classList.remove('paused');
-      const p = film.play(); if (p) p.catch(() => { if (theater.on && film.paused) theaterEl.classList.add('paused'); });
+      if (film.error) setFilm(filmSrc, filmSrc, filmAt);
+      const p = film.play(); if (p) p.catch(() => { if (theater.on && film.paused) { theaterEl.classList.add('paused'); showUI(); } });
     }
+    const toggleFilm = () => { if (film.paused) playFilm(); else film.pause(); showUI(); };
+    function seekFilm(t) { film.currentTime = Math.max(0, Math.min(filmLong() - 0.3, t)); showBar(film.currentTime); }
     function openTheater() {
       if (theater.on || isAnimating) return;
       theater.on = true; closeBagDrawer();
       const url = filmURL();
-      if (filmSrc !== url && !(film.currentTime > 0)) { if (filmLoad) filmLoad.abort(); filmSrc = url; film.src = url; }
-      fitFilm(); theaterEl.classList.add('on'); playFilm();
+      if (!filmSrc || (filmSrc !== url && !(film.currentTime > 0) && !filmFails)) { if (filmLoad) filmLoad.abort(); setFilm(url); }
+      fitFilm(); theaterEl.classList.add('on'); playFilm(); showUI();
     }
     function closeTheater() {
-      theater.on = false; film.pause(); theaterEl.classList.remove('on', 'paused', 'waiting');
+      theater.on = false; scrub = null; film.pause(); clearTimeout(hideUI); clearTimeout(starT); theaterEl.classList.remove('on', 'paused', 'waiting', 'ui', 'seeking');
       if (musicWanted) playChristmasMusic();
     }
+    theaterEl.addEventListener('pointermove', (e) => { if (theater.on && e.pointerType === 'mouse') showUI(); });
     theaterEl.addEventListener('click', (e) => {
       if (!theater.on || film.ended) return;
       if (e.target.closest('#film-close')) { closeTheater(); return; }
-      if (film.paused) playFilm(); else film.pause();
+      if (e.target.closest('#film-start')) { seekFilm(0); playFilm(); showUI(); return; }
+      if (e.target.closest('#film-toggle')) { toggleFilm(); return; }
+      if (e.target.closest('#film-bar')) { showUI(); return; }
+      if (theaterEl.classList.contains('ui')) toggleFilm(); else showUI();
     });
-    film.addEventListener('loadedmetadata', fitFilm);
-    window.addEventListener('resize', fitFilm);
-    film.addEventListener('pause', () => { if (theater.on && !film.ended) theaterEl.classList.add('paused'); });
-    film.addEventListener('waiting', () => theaterEl.classList.add('waiting'));
-    ['playing', 'pause', 'ended'].forEach(n => film.addEventListener(n, () => theaterEl.classList.remove('waiting')));
-    film.addEventListener('playing', () => theaterEl.classList.remove('paused'));
+    // Çubuğu sürüklemek: topuz parmağı hemen izler, film bir önceki kareyi bitirdikçe yenisine atlar
+    const scrubTo = (x) => { const r = filmLine.getBoundingClientRect(); scrub.t = clamp01((x - r.left) / r.width) * (filmLong() - 0.3); showBar(scrub.t); if (!film.seeking) film.currentTime = scrub.t; };
+    filmLine.addEventListener('pointerdown', (e) => {
+      if (film.ended) return;
+      e.preventDefault(); scrub = { t: 0, play: !film.paused, id: e.pointerId }; lineW = filmLine.clientWidth; theaterEl.classList.add('seeking');
+      try { filmLine.setPointerCapture(e.pointerId); } catch (x) { }
+      film.pause(); scrubTo(e.clientX); showUI();
+    });
+    filmLine.addEventListener('pointermove', (e) => { if (scrub && e.pointerId === scrub.id) scrubTo(e.clientX); });
+    const endScrub = (e) => {
+      if (!scrub || e.pointerId !== scrub.id) return;
+      const s = scrub; scrub = null; theaterEl.classList.remove('seeking'); film.currentTime = s.t; if (s.play) playFilm(); showUI();
+    };
+    filmLine.addEventListener('pointerup', endScrub); filmLine.addEventListener('pointercancel', endScrub);
+    film.addEventListener('seeked', () => { if (scrub && Math.abs(film.currentTime - scrub.t) > 0.05) film.currentTime = scrub.t; });
+    film.addEventListener('timeupdate', () => { if (film.currentTime > 0) filmAt = film.currentTime; if (!scrub && theaterEl.classList.contains('ui')) showBar(film.currentTime); });
+    film.addEventListener('loadedmetadata', () => { fitFilm(); $('film-all').textContent = clockText(filmLong()); if (filmAt > 0) film.currentTime = filmAt; });
+    window.addEventListener('resize', () => { fitFilm(); lineW = filmLine.clientWidth; showBar(film.currentTime); });
+    film.addEventListener('pause', () => { if (theater.on && !film.ended && !film.error) { theaterEl.classList.add('paused'); showUI(); } });
+    film.addEventListener('waiting', () => { clearTimeout(starT); starT = setTimeout(() => { if (theater.on && !film.paused) theaterEl.classList.add('waiting'); }, 350); });
+    ['playing', 'pause', 'ended', 'error'].forEach(n => film.addEventListener(n, () => { clearTimeout(starT); theaterEl.classList.remove('waiting'); }));
+    film.addEventListener('playing', () => { filmFails = 0; theaterEl.classList.remove('paused'); showUI(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && theater.on) film.pause(); });
     window.addEventListener('keydown', (e) => {
-      if (!theater.on) return;
-      if (e.key === 'Escape') closeTheater(); else if (e.key === ' ') { e.preventDefault(); if (film.paused) playFilm(); else film.pause(); }
+      if (!theater.on || film.ended) return;
+      if (e.key === 'Escape') closeTheater(); else if (e.key === ' ') { e.preventDefault(); toggleFilm(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { seekFilm(film.currentTime + (e.key === 'ArrowLeft' ? -5 : 5)); showUI(); }
     });
     film.addEventListener('ended', () => setTimeout(() => {
       if (!theater.on) return;
-      closeTheater(); setTimeout(() => { film.currentTime = 0; triggerVideoEndReward(); }, 650);
+      closeTheater(); setTimeout(() => { film.currentTime = filmAt = 0; triggerVideoEndReward(); }, 650);
     }, 500));
-    film.addEventListener('error', () => {   // film hiç açılamazsa hikâye yarıda kalmaz
+    /* Açılamazsa önce aynı film, sonra öbür sürümü denenir. O da olmazsa film durur ve yeniden dokunmayı bekler;
+       birkaç dokunuştan sonra hikâye yarıda kalmasın diye anahtar verilir. */
+    film.addEventListener('error', () => {
       if (!filmSrc) return;
-      const t = film.currentTime || 0; filmFails++;
-      if (filmFails <= 2) { film.src = filmSrc; if (t) film.currentTime = t; if (theater.on) playFilm(); return; }
-      if (theater.on) { closeTheater(); filmFails = 0; setTimeout(triggerVideoEndReward, 650); }
+      const at = filmAt; filmFails++;
+      if (!theater.on) { filmSrc = ''; return; }
+      if (filmFails === 1) { setFilm(filmSrc, filmSrc, at); playFilm(); }
+      else if (filmFails === 2) { setFilm(FILMS.find(f => f !== filmSrc), '', at); playFilm(); }
+      else if (filmFails < 6) { theaterEl.classList.add('paused'); showUI(); }
+      else { closeTheater(); filmFails = 0; filmSrc = ''; setTimeout(triggerVideoEndReward, 650); }
     });
 
     function triggerVideoEndReward() {
@@ -5403,7 +5509,7 @@
 
     /* Açılış hazırlığı: 3D nesnelerin, dokuların, sayfaların ve seslerin TAMAMI burada bir kez
        çizilip ekran kartına yüklenir. Böylece hiçbir dokunuşta ilk yükleme beklemesi (kasma) olmaz. */
-    const breathe = () => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)));
+    const breathe = () => new Promise(done => setTimeout(done, 0));
     function drawEverything(scene, cam, shown) {
       const vis = shown.map(o => o.visible), culled = [];
       shown.forEach(o => { o.visible = true; });
@@ -5454,20 +5560,22 @@
       return `const W=${W},H=${H},DPR=${DPR},CHAINS=0;let NP,seed=0;
         const rnd=${rnd};const rr=${rr};const clamp01=${clamp01};const smooth=${smooth};const GX=${GX},GY=${GY};
         function makeCanvas(w,h,draw){const c=new OffscreenCanvas(w,h);draw(c.getContext('2d'),w,h);return c;}
-        ${noise2}\n${vine}\n${web}\n${dustAt}\n${makeDust}\n${paperCanvas}\n${ironData}\n${chainMix}\n${chainData}
+        const penFont=${penFont};${layLetter}\n${inkLetter}\n${noise2}\n${vine}\n${web}\n${dustAt}\n${makeDust}\n${paperCanvas}\n${ironData}\n${chainMix}\n${chainData}
         onmessage=async(e)=>{const m=e.data;try{
           if(m.np)NP=m.np;let r,t=[];
           if(m.job==='dust'){r=makeDust(m.i);r.canvas=r.canvas.transferToImageBitmap();t=[r.canvas,r.grid.buffer];}
           if(m.job==='paper'){r=await paperCanvas(m.w,m.h,m.i).convertToBlob({type:'image/jpeg',quality:0.88});}
+          if(m.job==='letter'){for(const [src,range] of m.fonts){const f=new FontFace('Caveat',src,{unicodeRange:range});await f.load();self.fonts.add(f);}
+            r=inkLetter(...m.a);r.list=await Promise.all(r.list.map(c=>c.convertToBlob({type:'image/png'})));}
           if(m.job==='iron'){r=ironData();t=r.map(d=>d.buffer);}
           if(m.job==='chain'){r=chainData(m.lead,m.chains);t=[r.slide,r.rattle].flat().map(d=>d.buffer);}
           postMessage({id:m.id,r},t);
         }catch(x){postMessage({id:m.id,err:String(x)});}};`;
     }
-    function startHelpers() {
+    function startHelpers(most = 3) {
       if (!window.Worker || !window.OffscreenCanvas || !OffscreenCanvas.prototype.convertToBlob) return null;
       try {
-        const url = URL.createObjectURL(new Blob([helperSource()], { type: 'text/javascript' })), n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), wait = new Map(); let id = 0, k = 0;
+        const url = URL.createObjectURL(new Blob([helperSource()], { type: 'text/javascript' })), n = Math.max(1, Math.min(most, (navigator.hardwareConcurrency || 2) - 1)), wait = new Map(); let id = 0, k = 0;
         const crew = Array.from({ length: n }, () => {
           const w = new Worker(url); w.postMessage({ np: NP });
           w.onmessage = (e) => { const p = wait.get(e.data.id); if (!p) return; wait.delete(e.data.id); e.data.err ? p[1](e.data.err) : p[0](e.data.r); };
@@ -5517,9 +5625,13 @@
       ]);
       paintCover(); signText = signTime = ''; tickClock(); signs.year.paint(String(signYear)); await breathe();
       sizeDust();
-      const background = prepareInBackground(), extras = loadExtras(); await breathe();
+      const extras = loadExtras(), background = prepareInBackground(); let letter = null;
+      preparing = background.then(() => letter || (letter = writeLetter())).then(() => { preparing = null; }); await breathe();
       camera.layers.mask = bookCam.layers.mask = ALL;
       updateCamera(0);
+      if (renderer.gather) { renderer.gather(scene3D, camera); await breathe(); renderer.gather(bookStage, bookCam); renderer.gather(snowScene, blitCam); renderer.gather(blitScene, blitCam); await breathe(); }
+      for (const v of miniKeyViewers) if (v.renderer.gather) { v.renderer.gather(v.scene, v.camera); await breathe(); }
+      await shadersReady([renderer, ...miniKeyViewers.map(v => v.renderer)]);
       await compileGently(renderer, scene3D, camera);
       drawEverything(scene3D, camera, [chest3D, chestTreasure, chestGlow, floatingKey3D, puzzles.chest.key, leftBox.glow, middleBox.glow, rightBox.glow]); await breathe();
       resetBookStage(); frameBookCam(0); await compileGently(renderer, bookStage, bookCam);
@@ -5538,16 +5650,22 @@
       sizeStage(); liveNow.set(bookCover, false);
       if (stage.on) { treePlate('home'); await breathe(); treePlate('chest'); await breathe(); bookPlates(); await breathe(); }
       lastStage = 'lock'; renderBookStage(0, 0, true); renderBookStage(0, 0, false); lastStage = 'tree'; renderTree(0, 0, false); await breathe();
-      await writeLetter(); await background; await breathe();
-      await Promise.race([extras, new Promise(r => setTimeout(r, 1500))]);
+      await Promise.race([Promise.all([extras, background]), new Promise(r => setTimeout(r, 250))]);   // mektup beklenmez, arkada yazılır
       requestAnimationFrame(animateAll3D);
       let frames = 0;
       requestAnimationFrame(function first(time) {
         if (++frames < 4) { requestAnimationFrame(first); return; }
         introStart = time * 0.001;
-        document.body.classList.add('ready');
+        document.body.classList.add('ready'); setTimeout(() => $('boot').remove(), 900);
         setTimeout(fetchFilm, 2500);   // açılış canlandırması bitmeden ağ yorulmasın
       });
+    })();
+  </script>
+  <script>
+    (function () {   // önce yıldız ekrana gelir, ağır hazırlık ondan sonra başlar
+      const painted = new Promise(go => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 0))); setTimeout(go, 500); });
+      const three = new Promise((ok, no) => { let n = 0; (function get() { const q = document.createElement('script'); q.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; q.onload = ok; q.onerror = () => ++n < 4 ? setTimeout(get, 800 * n) : no(); document.head.appendChild(q); })(); });
+      Promise.all([painted, three]).then(() => { const el = document.getElementById('main-code'), q = document.createElement('script'); q.textContent = el.textContent; el.remove(); document.body.appendChild(q); });
     })();
   </script>
   <!-- Hazır resimler ve müzik: ana kod çalışırken arkadan iner -->
